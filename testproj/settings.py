@@ -39,7 +39,6 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django_opentelemetry",
     "django_tasks",
-    "django_tasks.backends.database",
     "tests",
 ]
 
@@ -53,7 +52,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-ROOT_URLCONF = "tests.testapp.urls"
+ROOT_URLCONF = "testproj.urls"
 
 TEMPLATES = [
     {
@@ -70,7 +69,7 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "tests.testapp.wsgi.application"
+WSGI_APPLICATION = "testproj.wsgi.application"
 
 
 # Database
@@ -127,11 +126,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 TASKS = {
     "default": {
-        "BACKEND": "django_tasks.backends.database.DatabaseBackend",
+        "BACKEND": "django_tasks.backends.dummy.DummyBackend",
         "QUEUES": ["default", "some_queue"],
     },
     "secondary": {
-        "BACKEND": "django_tasks.backends.database.DatabaseBackend",
+        "BACKEND": "django_tasks.backends.dummy.DummyBackend",
         "QUEUES": ["default", "some_queue"],
     },
     "immediate": {

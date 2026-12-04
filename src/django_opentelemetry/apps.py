@@ -5,6 +5,7 @@ from django.db.models import options
 from django.utils.translation import gettext_lazy as _
 
 from . import features
+from ._compat import override
 
 if features.should_use_model_meta() and "metric_label" not in options.DEFAULT_NAMES:
     options.DEFAULT_NAMES = (*options.DEFAULT_NAMES, "metric_label")
@@ -17,6 +18,7 @@ class OpenTelemetryConfig(AppConfig):
     name = "django_opentelemetry"
     verbose_name = _("OpenTelemetry")
 
+    @override
     def ready(self) -> None:
         """Register signals."""
         if features.should_collect_model_metrics():

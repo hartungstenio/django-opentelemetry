@@ -11,9 +11,9 @@ if TYPE_CHECKING:
     from opentelemetry.util.types import Attributes
 
 if django.VERSION >= (6, 0):
-    from django.tasks import signals as django_native_signals  # type: ignore[import-untyped]
+    from django.tasks import signals as django_native_signals
 else:
-    django_native_signals = None
+    django_native_signals = None  # type: ignore[assignment]
 
 try:
     from django_tasks import signals as django_tasks_signals

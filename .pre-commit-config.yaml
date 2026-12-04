@@ -6,7 +6,7 @@ repos:
       - id: check-ast
       - id: fix-byte-order-marker
       - id: check-json
-        exclude: ".vscode/"
+        exclude: "^\\.vscode/"
       - id: check-symlinks
       - id: check-vcs-permalinks
       - id: check-xml
@@ -15,14 +15,14 @@ repos:
       - id: no-commit-to-branch
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.11
+    rev: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
       - id: ruff-format
 
   - repo: https://github.com/adamchainz/django-upgrade
-    rev: "1.29.1"
+    rev: "1.33.0"
     hooks:
       - id: django-upgrade
         args: [--target-version, "5.2"]
