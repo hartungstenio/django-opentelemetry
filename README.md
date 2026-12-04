@@ -9,6 +9,7 @@
 
 - [Installation](#installation)
 - [Task metrics](#task-metrics)
+- [Authentication metrics](#authentication-metrics)
 - [License](#license)
 
 ## Installation
@@ -33,6 +34,21 @@ With `django_opentelemetry` in `INSTALLED_APPS`, the tasks of Django's task fram
 Every metric has the attributes `messaging.system.name` (`django_tasks`), `messaging.destination.name` (the queue), `messaging.operation.name`, `django.tasks.backend` (the alias of the backend) and `django.tasks.task.name` (the dotted path of the task function).
 
 Set `OTEL_TASK_METRICS = False` to turn the task metrics off.
+
+## Authentication metrics
+
+With `django_opentelemetry` in `INSTALLED_APPS`, the logins and logouts announced by the signals of `django.contrib.auth` are counted:
+
+| Metric | Type | Description |
+|---|---|---|
+| `django.auth.logins` | Counter | Login attempts. `django.auth.login.result` is `success` or `failure`; successful logins also have `django.auth.backend`, the dotted path of the backend that accepted the user. |
+| `django.auth.logouts` | Counter | Logouts. |
+
+Only what goes through `django.contrib.auth.authenticate()`, `login()` and `logout()` is counted. Authentication that does not use them, as most token authentication of API frameworks, is not.
+
+Usernames and other credentials are never recorded.
+
+Set `OTEL_AUTH_METRICS = False` to turn the authentication metrics off.
 
 ## License
 
