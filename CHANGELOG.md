@@ -15,6 +15,7 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 - The package now ships the `py.typed` marker, so type checkers use its annotations.
 - Task metrics `messaging.process.duration`, with how long tasks ran, and `django.tasks.queue.duration`, with how long they waited in the queue.
 - The task metrics now carry the name of the task, in `django.tasks.task.name`.
+- Authentication metrics `django.auth.logins` and `django.auth.logouts`, from the signals of `django.contrib.auth`. Turn them off with `OTEL_AUTH_METRICS = False`.
 
 ### Changed
 

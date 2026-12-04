@@ -107,9 +107,11 @@ features = ["channels", "tasks"]
 
 [tool.hatch.envs.hatch-check-code]
 dependencies = ["ruff"]
+config-path = "none"
 
 [tool.hatch.envs.hatch-check-fmt]
 dependencies = ["ruff"]
+config-path = "none"
 
 [tool.hatch.envs.hatch-check-types]
 dependency-groups = ["types"]
