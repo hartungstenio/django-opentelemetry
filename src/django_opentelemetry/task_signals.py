@@ -1,14 +1,12 @@
 """Task metrics."""
 
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Literal, Protocol
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from typing import Any, Protocol
 
 import django
 from django.dispatch import receiver
 from opentelemetry import metrics
-
-if TYPE_CHECKING:
-    from opentelemetry.util.types import Attributes
 
 if django.VERSION >= (6, 0):
     from django.tasks import signals as django_native_signals
@@ -24,68 +22,97 @@ except ImportError:
 if django_native_signals or django_tasks_signals:
     meter: metrics.Meter = metrics.get_meter(__name__)
 
-    tasks_enqueued: metrics.Counter = meter.create_counter(
-        "django_tasks_enqueued",
-        description="Number of enqueued tasks",
+    sent_messages: metrics.Counter = meter.create_counter(
+        "messaging.client.sent.messages",
+        unit="{message}",
+        description="Number of enqueued tasks.",
     )
-    tasks_started: metrics.Counter = meter.create_counter(
-        "django_tasks_started",
-        description="Number of started tasks",
+    consumed_messages: metrics.Counter = meter.create_counter(
+        "messaging.client.consumed.messages",
+        unit="{message}",
+        description="Number of tasks that finished running.",
     )
-    tasks_success: metrics.Counter = meter.create_counter(
-        "django_tasks_success",
-        description="Number of tasks finished with success",
+    process_duration: metrics.Histogram = meter.create_histogram(
+        "messaging.process.duration",
+        unit="s",
+        description="Duration of the execution of tasks.",
     )
-    tasks_failed: metrics.Counter = meter.create_counter(
-        "django_tasks_failed",
-        description="Number of tasks finished failing",
+    queue_duration: metrics.Histogram = meter.create_histogram(
+        "django.tasks.queue.duration",
+        unit="s",
+        description="Time tasks waited in the queue before they started running.",
     )
     tasks_pending: metrics.UpDownCounter = meter.create_up_down_counter(
-        "django_tasks_pending",
-        description="Number of currently pending tasks",
+        "django.tasks.pending",
+        unit="{task}",
+        description="Number of tasks waiting to run.",
     )
     tasks_running: metrics.UpDownCounter = meter.create_up_down_counter(
-        "django_tasks_running",
-        description="Number of currently running tasks",
+        "django.tasks.running",
+        unit="{task}",
+        description="Number of tasks currently running.",
     )
 
     class _Task(Protocol):
         queue_name: str
 
+        @property
+        def module_path(self) -> str: ...
+
+    class _TaskError(Protocol):
+        exception_class_path: str
+
     class _TaskResult(Protocol):
-        status: Literal["READY", "RUNNING", "FAILED", "SUCCEEDED"]
+        status: str
         task: _Task
         backend: str
+        enqueued_at: datetime | None
+        started_at: datetime | None
+        finished_at: datetime | None
+        errors: Sequence[_TaskError]
+
+    def _task_attributes(task_result: _TaskResult, operation_name: str) -> dict[str, str]:
+        return {
+            "messaging.system.name": "django_tasks",
+            "messaging.destination.name": task_result.task.queue_name,
+            "messaging.operation.name": operation_name,
+            "django.tasks.backend": task_result.backend,
+            "django.tasks.task.name": task_result.task.module_path,
+        }
 
     def on_task_enqueued(*, task_result: _TaskResult, **_kwargs: Mapping[str, Any]) -> None:
-        """Increment the number of enqueued and pending tasks."""
-        task_attributes: Attributes = {
-            "backend": task_result.backend,
-            "queue_name": task_result.task.queue_name,
-        }
-        tasks_enqueued.add(1, task_attributes)
+        """Count the enqueued task, which is now pending."""
+        task_attributes = _task_attributes(task_result, "enqueue")
+        sent_messages.add(1, task_attributes)
         tasks_pending.add(1, task_attributes)
 
     def on_task_started(*, task_result: _TaskResult, **_kwargs: Mapping[str, Any]) -> None:
-        """Increment the number of started and running tasks."""
-        task_attributes: Attributes = {
-            "backend": task_result.backend,
-            "queue_name": task_result.task.queue_name,
-        }
-        tasks_started.add(1, task_attributes)
-        tasks_pending.add(-1, task_attributes)
+        """Move the task from pending to running, and record how long it waited in the queue."""
+        tasks_pending.add(-1, _task_attributes(task_result, "enqueue"))
+
+        task_attributes = _task_attributes(task_result, "process")
         tasks_running.add(1, task_attributes)
+        if task_result.enqueued_at and task_result.started_at:
+            queue_duration.record(
+                (task_result.started_at - task_result.enqueued_at).total_seconds(),
+                task_attributes,
+            )
 
     def on_task_finished(*, task_result: _TaskResult, **_kwargs: Mapping[str, Any]) -> None:
-        """Increment the number of enqueued and pending tasks."""
-        task_attributes: Attributes = {
-            "backend": task_result.backend,
-            "queue_name": task_result.task.queue_name,
-        }
-
-        metric = tasks_failed if task_result.status == "FAILED" else tasks_success
-        metric.add(1, task_attributes)
+        """Count the finished task, which is no longer running, and record how long it ran."""
+        task_attributes = _task_attributes(task_result, "process")
         tasks_running.add(-1, task_attributes)
+
+        if task_result.status == "FAILED":
+            errors = task_result.errors
+            task_attributes["error.type"] = errors[-1].exception_class_path if errors else "_OTHER"
+
+        consumed_messages.add(1, task_attributes)
+        if task_result.started_at and task_result.finished_at:
+            process_duration.record(
+                (task_result.finished_at - task_result.started_at).total_seconds(),
+                task_attributes,
+            )
 
     if django_native_signals:
         receiver(django_native_signals.task_enqueued)(on_task_enqueued)

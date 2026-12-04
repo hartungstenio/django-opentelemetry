@@ -1,6 +1,8 @@
 import pytest
 from django_tasks import task
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader, MetricsData
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+
+from .utils import get_data_point
 
 pytestmark = pytest.mark.django_db
 
@@ -11,113 +13,66 @@ def noop_task() -> None:
 
 
 @task
+def enqueued_task() -> None:
+    pass
+
+
+@task
 def failing_task() -> None:
     raise RuntimeError
 
 
-def test_task_creation_defaults(metric_reader: InMemoryMetricReader) -> None:
-    expected = {"backend": "default", "queue_name": "default"}
-    expected_metrics = ["django_tasks_enqueued", "django_tasks_pending"]
-    noop_task.enqueue()
-    metric_data: MetricsData | None = metric_reader.get_metrics_data()
-
-    assert metric_data is not None
-    assert isinstance(metric_data, MetricsData)
-    assert len(metric_data.resource_metrics) > 0
-
-    count = 0
-    for resource_metric in metric_data.resource_metrics:
-        for scope_metric in resource_metric.scope_metrics:
-            for metric in scope_metric.metrics:
-                if metric.name in expected_metrics:
-                    data_points = list(metric.data.data_points)
-                    assert len(data_points) > 0
-                    assert any(dp.attributes.items() >= expected.items() for dp in data_points)  # type: ignore[attr-defined]
-                    count += 1
-
-    if count != len(expected_metrics):
-        pytest.fail("Metric not found")
+def attributes(task_name: str, backend: str, queue_name: str = "default") -> dict[str, str]:
+    return {
+        "messaging.system.name": "django_tasks",
+        "messaging.destination.name": queue_name,
+        "django.tasks.backend": backend,
+        "django.tasks.task.name": f"{__name__}.{task_name}",
+    }
 
 
-def test_task_creation_custom_params(metric_reader: InMemoryMetricReader) -> None:
-    expected = {"backend": "secondary", "queue_name": "some_queue"}
-    expected_metrics = ["django_tasks_enqueued", "django_tasks_pending"]
-    noop_task.using(queue_name="some_queue", backend="secondary").enqueue()
-    metric_data: MetricsData | None = metric_reader.get_metrics_data()
+SEND = {"messaging.operation.name": "enqueue"}
+PROCESS = {"messaging.operation.name": "process"}
 
-    assert metric_data is not None
-    assert isinstance(metric_data, MetricsData)
-    assert len(metric_data.resource_metrics) > 0
 
-    count = 0
-    for resource_metric in metric_data.resource_metrics:
-        for scope_metric in resource_metric.scope_metrics:
-            for metric in scope_metric.metrics:
-                if metric.name in expected_metrics:
-                    data_points = list(metric.data.data_points)
-                    assert len(data_points) > 0
-                    assert any(dp.attributes.items() >= expected.items() for dp in data_points)  # type: ignore[attr-defined]
-                    count += 1
+def test_task_enqueued(metric_reader: InMemoryMetricReader) -> None:
+    expected = attributes("enqueued_task", "default") | SEND
 
-    if count != len(expected_metrics):
-        pytest.fail("Metric not found")
+    enqueued_task.enqueue()
+
+    assert get_data_point(metric_reader, "messaging.client.sent.messages", expected).value == 1
+    assert get_data_point(metric_reader, "django.tasks.pending", expected).value == 1
+
+
+def test_task_enqueued_custom_params(metric_reader: InMemoryMetricReader) -> None:
+    expected = attributes("enqueued_task", "secondary", "some_queue") | SEND
+
+    enqueued_task.using(queue_name="some_queue", backend="secondary").enqueue()
+
+    assert get_data_point(metric_reader, "messaging.client.sent.messages", expected).value == 1
+    assert get_data_point(metric_reader, "django.tasks.pending", expected).value == 1
 
 
 def test_task_execution(metric_reader: InMemoryMetricReader) -> None:
-    expected = {"backend": "immediate", "queue_name": "default"}
-    expected_metrics = {
-        "django_tasks_enqueued",
-        "django_tasks_pending",
-        "django_tasks_started",
-        "django_tasks_running",
-        "django_tasks_success",
-    }
+    sent = attributes("noop_task", "immediate") | SEND
+    processed = attributes("noop_task", "immediate") | PROCESS
+
     noop_task.using(backend="immediate").enqueue()
-    metric_data: MetricsData | None = metric_reader.get_metrics_data()
 
-    assert metric_data is not None
-    assert isinstance(metric_data, MetricsData)
-    assert len(metric_data.resource_metrics) > 0
-
-    count = 0
-    for resource_metric in metric_data.resource_metrics:
-        for scope_metric in resource_metric.scope_metrics:
-            for metric in scope_metric.metrics:
-                if metric.name in expected_metrics:
-                    data_points = list(metric.data.data_points)
-                    assert len(data_points) > 0
-                    assert any(dp.attributes.items() >= expected.items() for dp in data_points)  # type: ignore[attr-defined]
-                    count += 1
-
-    if count != len(expected_metrics):
-        pytest.fail("Metric not found")
+    assert get_data_point(metric_reader, "messaging.client.sent.messages", sent).value == 1
+    assert get_data_point(metric_reader, "django.tasks.pending", sent).value == 0
+    assert get_data_point(metric_reader, "django.tasks.running", processed).value == 0
+    assert get_data_point(metric_reader, "django.tasks.queue.duration", processed).count == 1
+    assert get_data_point(metric_reader, "messaging.client.consumed.messages", processed).value == 1
+    assert get_data_point(metric_reader, "messaging.process.duration", processed).count == 1
 
 
 def test_task_failure(metric_reader: InMemoryMetricReader) -> None:
-    expected = {"backend": "immediate", "queue_name": "default"}
-    expected_metrics = {
-        "django_tasks_enqueued",
-        "django_tasks_pending",
-        "django_tasks_started",
-        "django_tasks_running",
-        "django_tasks_failed",
-    }
+    processed = attributes("failing_task", "immediate") | PROCESS
+    failed = processed | {"error.type": "builtins.RuntimeError"}
+
     failing_task.using(backend="immediate").enqueue()
-    metric_data: MetricsData | None = metric_reader.get_metrics_data()
 
-    assert metric_data is not None
-    assert isinstance(metric_data, MetricsData)
-    assert len(metric_data.resource_metrics) > 0
-
-    count = 0
-    for resource_metric in metric_data.resource_metrics:
-        for scope_metric in resource_metric.scope_metrics:
-            for metric in scope_metric.metrics:
-                if metric.name in expected_metrics:
-                    data_points = list(metric.data.data_points)
-                    assert len(data_points) > 0
-                    assert any(dp.attributes.items() >= expected.items() for dp in data_points)  # type: ignore[attr-defined]
-                    count += 1
-
-    if count != len(expected_metrics):
-        pytest.fail("Metric not found")
+    assert get_data_point(metric_reader, "django.tasks.running", processed).value == 0
+    assert get_data_point(metric_reader, "messaging.client.consumed.messages", failed).value == 1
+    assert get_data_point(metric_reader, "messaging.process.duration", failed).count == 1

@@ -13,8 +13,16 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 - Support for Django 6.1 and Python 3.14 and 3.15 (3.15 on Django 6.1 only).
 - The package now ships the `py.typed` marker, so type checkers use its annotations.
+- Task metrics `messaging.process.duration`, with how long tasks ran, and `django.tasks.queue.duration`, with how long they waited in the queue.
+- The task metrics now carry the name of the task, in `django.tasks.task.name`.
 
 ### Changed
 
 - **Breaking:** the Channels middleware records the messaging system in `messaging.system.name`, as the semantic conventions name it, in place of `messaging.system`. This applies to its spans and to its metrics.
+- **Breaking:** the task metrics follow the OpenTelemetry naming and the messaging semantic conventions. The `django_tasks_*` metrics are gone:
+  - `django_tasks_enqueued` is now `messaging.client.sent.messages`.
+  - `django_tasks_success` and `django_tasks_failed` are now `messaging.client.consumed.messages`, with `error.type` on failures.
+  - `django_tasks_pending` and `django_tasks_running` are now `django.tasks.pending` and `django.tasks.running`.
+  - `django_tasks_started` has no replacement.
+- **Breaking:** the attributes of the task metrics are now `messaging.system.name` (`django_tasks`), `messaging.destination.name` (the queue), `messaging.operation.name`, `django.tasks.backend` and `django.tasks.task.name`, in place of `backend` and `queue_name`.
 - The `channels` extra now declares `asgiref`, which the Channels middleware imports directly.
