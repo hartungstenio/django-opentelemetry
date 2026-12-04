@@ -26,7 +26,7 @@ def _filter_span_attributes(attributes: Mapping[str, AttributeValue]) -> dict[st
     """Filter span attributes to use in metrics."""
     allowed_attributes = [
         "messaging.operation.name",
-        "messaging.system",
+        "messaging.system.name",
         "error.type",
         "messaging.consumer.group.name",
         "messaging.destination.name",
@@ -106,7 +106,7 @@ class OpenTelemetryMiddleware(OTelASGIMiddleware):
 
         attributes = {
             "messaging.operation.name": "consume",
-            "messaging.system": "django_channels",
+            "messaging.system.name": "django_channels",
             "messaging.destination.name": scope["channel"],
             "messaging.destination.temporary": True,
             "messaging.operation.type": "process",

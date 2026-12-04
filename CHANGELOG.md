@@ -16,4 +16,5 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 ### Changed
 
+- **Breaking:** the Channels middleware records the messaging system in `messaging.system.name`, as the semantic conventions name it, in place of `messaging.system`. This applies to its spans and to its metrics.
 - The `channels` extra now declares `asgiref`, which the Channels middleware imports directly.

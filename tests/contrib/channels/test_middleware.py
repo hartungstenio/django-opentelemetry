@@ -50,7 +50,7 @@ class TestOpenTelemetryMiddleware:
         assert span.name == "consume my_channel"
         assert span.attributes is not None
         assert span.attributes["messaging.operation.name"] == "consume"
-        assert span.attributes["messaging.system"] == "django_channels"
+        assert span.attributes["messaging.system.name"] == "django_channels"
         assert span.attributes["messaging.destination.name"] == "my_channel"
         assert span.attributes["messaging.destination.temporary"] is True
         assert span.attributes["messaging.operation.type"] == "process"
