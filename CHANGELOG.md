@@ -16,6 +16,7 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 - Task metrics `messaging.process.duration`, with how long tasks ran, and `django.tasks.queue.duration`, with how long they waited in the queue.
 - The task metrics now carry the name of the task, in `django.tasks.task.name`.
 - Authentication metrics `django.auth.logins` and `django.auth.logouts`, from the signals of `django.contrib.auth`. Turn them off with `OTEL_AUTH_METRICS = False`.
+- `django_opentelemetry.commands.OTelCommandMixin`, which runs a management command inside a span named after the command, following the semantic conventions for CLI programs (`process.command_args`, `process.executable.name`, `process.exit.code`, `process.pid`, and `error.type` on failure). The starting attributes can be changed by overriding `get_otel_span_attributes`.
 
 ### Changed
 
