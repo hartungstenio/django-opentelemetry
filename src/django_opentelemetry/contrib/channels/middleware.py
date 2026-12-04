@@ -1,6 +1,6 @@
 """Django Channels middleware for OpenTelemetry tracing."""
 
-from collections.abc import Awaitable, Callable, MutableMapping
+from collections.abc import Awaitable, Callable, Mapping, MutableMapping
 from timeit import default_timer
 from typing import Any, Literal
 
@@ -15,13 +15,14 @@ from opentelemetry.instrumentation.asgi.types import (
     ServerRequestHook,
 )
 from opentelemetry.util.http import ExcludeList
+from opentelemetry.util.types import AttributeValue
 
 from django_opentelemetry._compat import override
 
 Scope = MutableMapping[str, Any]
 
 
-def _filter_span_attributes(attributes: dict[str, str]) -> dict[str, str]:
+def _filter_span_attributes(attributes: Mapping[str, AttributeValue]) -> dict[str, AttributeValue]:
     """Filter span attributes to use in metrics."""
     allowed_attributes = [
         "messaging.operation.name",
@@ -41,7 +42,7 @@ def _filter_span_attributes(attributes: dict[str, str]) -> dict[str, str]:
 class OpenTelemetryMiddleware(OTelASGIMiddleware):
     """Django Channels middleware for OpenTelemetry tracing."""
 
-    def __init__(  # noqa: PLR0913
+    def __init__(  # noqa: PLR0913, PLR0917
         self,
         app: ASGI3Application,
         excluded_urls: ExcludeList | str | None = None,
