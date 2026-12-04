@@ -30,3 +30,11 @@ def should_collect_task_metrics() -> bool:
     Defaults to True.
     """
     return getattr(settings, "OTEL_TASK_METRICS", True)
+
+
+def should_collect_auth_metrics() -> bool:
+    """Return if authentication metrics should be collected.
+
+    Defaults to True.
+    """
+    return getattr(settings, "OTEL_AUTH_METRICS", True)
