@@ -9,6 +9,8 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-06
+
 ### Added
 
 - Support for Django 6.1 and Python 3.14 and 3.15 (3.15 on Django 6.1 only).
