@@ -17,13 +17,14 @@ def test_model_creation(metric_reader: InMemoryMetricReader) -> None:
     for resource_metric in metric_data.resource_metrics:
         for scope_metric in resource_metric.scope_metrics:
             for metric in scope_metric.metrics:
-                if metric.name == "django_model_inserts":
+                if metric.name == "django.model.inserts":
+                    assert metric.unit == "{operation}"
                     data_points = list(metric.data.data_points)
                     assert len(data_points) == 1
                     assert data_points[0].attributes["model"] == "simple_model"  # type: ignore[attr-defined]
                     return
 
-                if metric.name.startswith("django_model"):
+                if metric.name.startswith("django.model."):
                     pytest.fail(f"Unexpected metric {metric.name}")
 
     pytest.fail("Metric not found")
@@ -42,7 +43,8 @@ def test_model_update(metric_reader: InMemoryMetricReader) -> None:
     for resource_metric in metric_data.resource_metrics:
         for scope_metric in resource_metric.scope_metrics:
             for metric in scope_metric.metrics:
-                if metric.name == "django_model_updates":
+                if metric.name == "django.model.updates":
+                    assert metric.unit == "{operation}"
                     data_points = list(metric.data.data_points)
                     assert len(data_points) == 1
                     assert data_points[0].attributes["model"] == "simple_model"  # type: ignore[attr-defined]
@@ -63,7 +65,8 @@ def test_model_delete(metric_reader: InMemoryMetricReader) -> None:
     for resource_metric in metric_data.resource_metrics:
         for scope_metric in resource_metric.scope_metrics:
             for metric in scope_metric.metrics:
-                if metric.name == "django_model_deletes":
+                if metric.name == "django.model.deletes":
+                    assert metric.unit == "{operation}"
                     data_points = list(metric.data.data_points)
                     assert len(data_points) == 1
                     assert data_points[0].attributes["model"] == "simple_model"  # type: ignore[attr-defined]
