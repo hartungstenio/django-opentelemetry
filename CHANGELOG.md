@@ -22,6 +22,7 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 ### Changed
 
+- **Breaking:** model operation metrics are now named `django.model.inserts`, `django.model.updates` and `django.model.deletes`, replacing `django_model_inserts`, `django_model_updates` and `django_model_deletes`.
 - **Breaking:** the Channels middleware records the messaging system in `messaging.system.name`, as the semantic conventions name it, in place of `messaging.system`. This applies to its spans and to its metrics.
 - **Breaking:** the task metrics follow the OpenTelemetry naming and the messaging semantic conventions. The `django_tasks_*` metrics are gone:
   - `django_tasks_enqueued` is now `messaging.client.sent.messages`.

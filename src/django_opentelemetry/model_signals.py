@@ -13,15 +13,18 @@ from . import features
 meter: metrics.Meter = metrics.get_meter(__name__)
 
 model_inserts: metrics.Counter = meter.create_counter(
-    "django_model_inserts",
+    "django.model.inserts",
+    unit="{operation}",
     description="Number of insert operations by model.",
 )
 model_updates: metrics.Counter = meter.create_counter(
-    "django_model_updates",
+    "django.model.updates",
+    unit="{operation}",
     description="Number of update operations by model.",
 )
 model_deletes: metrics.Counter = meter.create_counter(
-    "django_model_deletes",
+    "django.model.deletes",
+    unit="{operation}",
     description="Number of delete operations by model.",
 )
 
