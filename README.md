@@ -13,10 +13,12 @@ Following the [Library Skills](https://library-skills.io/) project, the installe
 - [Task metrics](#task-metrics)
 - [Authentication metrics](#authentication-metrics)
 - [Migration metrics](#migration-metrics)
+- [Model metrics](#model-metrics)
 - [Management commands](#management-commands)
 - [E-mail](#e-mail)
 - [Trace context in models](#trace-context-in-models)
 - [Request logs](#request-logs)
+- [Django Channels](#django-channels)
 - [License](#license)
 
 ## Installation
@@ -103,6 +105,39 @@ Each migration that is applied or unapplied then runs inside a span named after 
 The spans have the same attributes, plus `django.migration.name`; the name is left out of the metric because it grows with every new migration. `OTelCommandMixin` is optional: with it, the migration spans are children of a span for the whole command. Faked migrations are not measured.
 
 If another application in `INSTALLED_APPS` also overrides `migrate`, Django uses the one that comes first: combine the mixin into that command instead.
+
+## Model metrics
+
+With `django_opentelemetry` in `INSTALLED_APPS`, the inserts, updates and deletes of the models you choose are counted, from the `post_save` and `post_delete` signals:
+
+| Metric | Type | Description |
+|---|---|---|
+| `django.model.inserts` | Counter | Instances created. |
+| `django.model.updates` | Counter | Instances updated. |
+| `django.model.deletes` | Counter | Instances deleted. |
+
+Every metric has the attribute `model`, the label you gave the model. Models without a label are not counted. Give one in the `Meta` of the model:
+
+```python
+from django.db import models
+
+
+class Order(models.Model):
+    class Meta:
+        metric_label = "order"
+```
+
+Or, for models you do not own, map their label (`<app label>.<model name>`) to a metric label in `OTEL_EXTRA_MODELS`:
+
+```python
+OTEL_EXTRA_MODELS = {
+    "auth.User": "user",
+}
+```
+
+`bulk_create()`, `QuerySet.update()` and raw SQL do not send the signals, so they are not counted. `QuerySet.delete()` is counted, as Django sends `post_delete` for each instance it deletes.
+
+Set `OTEL_MODEL_METRICS = False` to turn the model metrics off. `metric_label` is added to the options Django accepts in `Meta`; set `OTEL_MODEL_META = False` to not add it, and use `OTEL_EXTRA_MODELS` instead.
 
 ## Management commands
 
@@ -257,6 +292,42 @@ LOGGING = {
 A filter on a logger only sees what is logged to that very logger, not to its children, so `django.security.DisallowedHost` and the like need their own entry, or the filter on the handler instead.
 
 On a logger, the filter changes the record for every handler that follows, so a handler that needs the request, as `AdminEmailHandler` does, no longer finds it. Added to a single handler with `addFilter`, it changes the record only for that handler, on Python 3.12 and later.
+
+## Django Channels
+
+Install the `channels` extra:
+
+```console
+pip install "django-opentelemetry[channels]"
+```
+
+And wrap the ASGI application with `OpenTelemetryMiddleware`:
+
+```python
+from channels.routing import ChannelNameRouter, ProtocolTypeRouter
+from django.core.asgi import get_asgi_application
+from django_opentelemetry.contrib.channels import OpenTelemetryMiddleware
+
+from thumbnails.consumers import ThumbnailConsumer
+
+application = OpenTelemetryMiddleware(
+    ProtocolTypeRouter(
+        {
+            "http": get_asgi_application(),
+            "channel": ChannelNameRouter({"thumbnails": ThumbnailConsumer.as_asgi()}),
+        }
+    )
+)
+```
+
+It extends the middleware of `opentelemetry-instrumentation-asgi` and takes the same arguments: HTTP and WebSocket connections are traced as that middleware does. The messages of the channel layer that a `runworker` process consumes, which that middleware ignores, run inside a `consume <channel>` span, with `messaging.system.name` (`django_channels`), `messaging.operation.name` (`consume`), `messaging.operation.type` (`process`) and `messaging.destination.name` (the channel), and are measured:
+
+| Metric | Type | Description |
+|---|---|---|
+| `messaging.client.consumed.messages` | Counter | Channel layer messages consumed. |
+| `messaging.process.duration` | Histogram (s) | How long the messages took to process. |
+
+Both metrics have the attributes `messaging.system.name`, `messaging.operation.name` and `messaging.destination.name`.
 
 ## License
 

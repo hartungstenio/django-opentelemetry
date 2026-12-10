@@ -88,8 +88,8 @@ For models the project does not own, map their label to a metric label in
 settings: `OTEL_EXTRA_MODELS = {"auth.User": "user"}`. Set
 `OTEL_MODEL_META = False` to stop the app from adding `metric_label` to the
 allowed `Meta` options, and `OTEL_MODEL_METRICS = False` to turn the model
-metrics off. These counters come from `post_save` and `post_delete`, so bulk
-operations and `QuerySet.update()` are not counted.
+metrics off. These counters come from `post_save` and `post_delete`, so
+`bulk_create()`, `QuerySet.update()` and raw SQL are not counted.
 
 ## Opt-in instrumentation
 
