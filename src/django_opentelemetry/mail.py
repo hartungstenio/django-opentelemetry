@@ -1,16 +1,16 @@
-"""Tracing and metrics of e-mail backends."""
+"""Tracing, metrics and events of e-mail backends."""
 
 from __future__ import annotations
 
 import time
 from typing import TYPE_CHECKING
 
-from opentelemetry import metrics, trace
+from opentelemetry import logs, metrics, trace
 
 from ._compat import override
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from django.core.mail.backends.base import BaseEmailBackend as _Base
     from django.core.mail.message import EmailMessage
@@ -20,6 +20,7 @@ else:
 
 tracer: trace.Tracer = trace.get_tracer("django_opentelemetry")
 meter: metrics.Meter = metrics.get_meter("django_opentelemetry")
+logger: logs.Logger = logs.get_logger("django_opentelemetry")
 
 messages: metrics.Counter = meter.create_counter(
     "django.mail.messages",
@@ -33,12 +34,25 @@ send_duration: metrics.Histogram = meter.create_histogram(
 )
 
 
+def _emit_send_failed(attributes: Mapping[str, AttributeValue], total: int, failed: int) -> None:
+    """Emit the ``django.mail.send.failed`` event.
+
+    The message of the exception is left out, as the ones of :mod:`smtplib` have the addresses.
+    """
+    logger.emit(
+        event_name="django.mail.send.failed",
+        severity_number=logs.SeverityNumber.ERROR,
+        attributes={**attributes, "django.mail.message.count": total, "django.mail.message.failed.count": failed},
+    )
+
+
 class OTelEmailBackendMixin(_Base):
     """Measure the e-mail messages an e-mail backend sends.
 
     Each call to :meth:`send_messages` runs inside a span, its duration is recorded in the
     ``django.mail.send.duration`` histogram, and its messages are counted in the ``django.mail.messages``
-    counter, as a ``success`` or a ``failure``. Addresses, subjects and bodies are never recorded.
+    counter, as a ``success`` or a ``failure``. When messages fail, the ``django.mail.send.failed`` event is emitted.
+    Addresses, subjects and bodies are never recorded.
 
     Django has no signal for e-mails, so the backend in ``EMAIL_BACKEND`` has to be overridden to use it.
 
@@ -81,6 +95,7 @@ class OTelEmailBackendMixin(_Base):
                 span.set_attribute("error.type", failure["error.type"])
                 send_duration.record(time.monotonic() - start, failure)
                 messages.add(total, {**failure, "django.mail.result": "failure"})
+                _emit_send_failed(failure, total, total)
                 raise
 
             send_duration.record(time.monotonic() - start, attributes)
@@ -88,4 +103,5 @@ class OTelEmailBackendMixin(_Base):
                 messages.add(sent, {**attributes, "django.mail.result": "success"})
             if failed := total - sent:
                 messages.add(failed, {**attributes, "django.mail.result": "failure"})
+                _emit_send_failed(attributes, total, failed)
             return sent
