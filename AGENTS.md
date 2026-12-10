@@ -14,6 +14,7 @@
 - Verify formatting with `hatch check fmt`.
 - Run strict type checks with `hatch check types`.
 - Check the declared dependencies with `hatch run deptry .`.
+- Release a new version following `.agents/skills/release/SKILL.md`.
 
 ## Python and Django Conventions
 
