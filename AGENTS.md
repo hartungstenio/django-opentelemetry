@@ -37,4 +37,6 @@
 - Keep changes minimal and consistent with neighboring code.
 - Use Conventional Commits for commit messages, such as `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, or `chore:`.
 - Update `README.md` when a change affects documented behavior, public APIs, configuration, installation, or usage.
+- Update `src/django_opentelemetry/.agents/skills/django-opentelemetry/SKILL.md` whenever a change affects how users integrate or use the library, including public APIs, configuration, and recommended usage.
+- When a change requires users to change their code or settings to keep working, such as a removed or reworked public API or setting, update the upgrade skill in `src/django_opentelemetry/.agents/skills/django-opentelemetry-upgrade/SKILL.md`, creating it if it does not exist yet. Under a section for the release that introduces the change (`Unreleased` until it is published), describe how to find the affected code in the user's project and how to rewrite it, with before and after examples. Renamed telemetry needs only the `CHANGELOG.md` entry. Keep the usage skill describing only the current behavior.
 - Update `CHANGELOG.md` for user-visible changes that are not yet part of a published release.
