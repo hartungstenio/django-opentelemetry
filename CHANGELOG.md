@@ -18,6 +18,7 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 - `django_opentelemetry.mail.OTelEmailBackendMixin`, a mixin for e-mail backends that runs each call to `send_messages` inside a span, counts the messages in the `django.mail.messages` counter, as a `success` or a `failure`, and records the duration of the call in the `django.mail.send.duration` histogram, with the backend and, on Django 6.1 and later, the alias of the mailer.
 - The `django.tasks.task.failed` event, emitted as an OpenTelemetry log record when a task fails, with the id of the task result and the type and stack trace of the exception.
 - The `django.auth.login` and `django.auth.logout` events, emitted as OpenTelemetry log records on each successful or failed login and on each logout. Set `OTEL_AUTH_EVENT_USER_ATTRIBUTES = True` to add the id of the user and the address of the client.
+- The `django.migration` event, emitted as an OpenTelemetry log record for each migration `migrate` applies or unapplies, with the name of the migration.
 
 ### Changed
 

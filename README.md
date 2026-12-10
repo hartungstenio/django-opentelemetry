@@ -71,11 +71,13 @@ With `django_opentelemetry` in `INSTALLED_APPS`, the migrations executed by `mig
 |---|---|---|
 | `django.migrations` | Counter | Migrations executed. `django.migration.operation` is `apply` or `unapply`, `django.migration.app` is the label of the application the migration belongs to and `django.db.alias` is the alias of the database. |
 
-Django only sends `post_migrate` to applications with a models module, so the migrations of an application without one are not counted.
+Each migration executed also emits the `django.migration` event, as an OpenTelemetry log record with severity `INFO`. It has the attributes of the counter, plus `django.migration.name`, such as `0002_order_status`. The events are emitted when `migrate` finishes, in the context of the span that is current then.
 
-`migrate` usually runs in a short-lived process: configure a meter provider in it, and shut it down before the process exits, or the counts are lost.
+`post_migrate` does not say which migrations were faked, so migrations applied or unapplied with `--fake` are counted and emit events too. Django only sends `post_migrate` to applications with a models module, so the migrations of an application without one are neither counted nor emit events.
 
-Set `OTEL_MIGRATION_METRICS = False` to turn the migration metrics off.
+`migrate` usually runs in a short-lived process: configure a meter provider and a logger provider in it, and shut them down before the process exits, or the counts and events are lost.
+
+Set `OTEL_MIGRATION_METRICS = False` to turn the migration metrics and events off.
 
 ### Migration duration
 
