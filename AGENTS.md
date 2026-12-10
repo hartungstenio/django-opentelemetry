@@ -35,6 +35,7 @@
 ## Change Scope
 
 - Keep changes minimal and consistent with neighboring code.
+- Never commit to `main`. Before the first commit, create a branch named after the type and subject of the change, such as `feat/model-registry` or `docs/agent-skill`.
 - Use Conventional Commits for commit messages, such as `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, or `chore:`.
 - Update `README.md` when a change affects documented behavior, public APIs, configuration, installation, or usage.
 - Update `src/django_opentelemetry/.agents/skills/django-opentelemetry/SKILL.md` whenever a change affects how users integrate or use the library, including public APIs, configuration, and recommended usage.
