@@ -11,6 +11,8 @@ from opentelemetry import metrics, trace
 from opentelemetry.instrumentation.asgi import (
     OpenTelemetryMiddleware as OTelASGIMiddleware,
 )
+from opentelemetry.semconv.attributes.error_attributes import ERROR_TYPE
+from opentelemetry.semconv.attributes.server_attributes import SERVER_ADDRESS, SERVER_PORT
 
 from django_opentelemetry._compat import override
 
@@ -31,14 +33,14 @@ def _filter_span_attributes(attributes: Mapping[str, AttributeValue]) -> dict[st
     allowed_attributes = [
         "messaging.operation.name",
         "messaging.system.name",
-        "error.type",
+        ERROR_TYPE,
         "messaging.consumer.group.name",
         "messaging.destination.name",
         "messaging.destination.subscription.name",
         "messaging.destination.template",
-        "server.address",
+        SERVER_ADDRESS,
         "messaging.destination.partition.id",
-        "server.port",
+        SERVER_PORT,
     ]
     return {key: value for key, value in attributes.items() if key in allowed_attributes}
 

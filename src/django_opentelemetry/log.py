@@ -7,6 +7,8 @@ import logging
 import sys
 
 from django.http import HttpRequest
+from opentelemetry.semconv.attributes.http_attributes import HTTP_REQUEST_METHOD, HTTP_RESPONSE_STATUS_CODE, HTTP_ROUTE
+from opentelemetry.semconv.attributes.url_attributes import URL_PATH
 
 from ._compat import override
 
@@ -17,14 +19,14 @@ def _replace_request(record: logging.LogRecord) -> None:
 
     if isinstance(request, HttpRequest):
         if request.method:
-            attributes["http.request.method"] = request.method
-        attributes["url.path"] = request.path
+            attributes[HTTP_REQUEST_METHOD] = request.method
+        attributes[URL_PATH] = request.path
         if request.resolver_match and request.resolver_match.route:
-            attributes["http.route"] = request.resolver_match.route
+            attributes[HTTP_ROUTE] = request.resolver_match.route
 
     status_code = attributes.get("status_code")
     if isinstance(status_code, int):
-        attributes["http.response.status_code"] = status_code
+        attributes[HTTP_RESPONSE_STATUS_CODE] = status_code
 
 
 class RequestAttributesFilter(logging.Filter):
