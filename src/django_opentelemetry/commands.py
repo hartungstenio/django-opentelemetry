@@ -2,19 +2,31 @@
 
 import os
 import sys
-from typing import TYPE_CHECKING, Any
+import time
+from contextvars import Token
+from typing import TYPE_CHECKING, Any, NamedTuple
 
-from opentelemetry import trace
+from opentelemetry import context, metrics, trace
 from opentelemetry.util.types import AttributeValue
 
 from ._compat import override
 
 if TYPE_CHECKING:
     from django.core.management.base import BaseCommand as _Base
+    from django.core.management.commands.migrate import Command as _MigrateBase
+    from django.db.migrations import Migration
 else:
     _Base = object
+    _MigrateBase = object
 
 tracer: trace.Tracer = trace.get_tracer(__name__)
+meter: metrics.Meter = metrics.get_meter(__name__)
+
+migration_duration: metrics.Histogram = meter.create_histogram(
+    "django.migration.duration",
+    unit="s",
+    description="Duration of the migrations applied or unapplied.",
+)
 
 
 def _exit_code(exc: SystemExit) -> int:
@@ -77,3 +89,88 @@ class OTelCommandMixin(_Base):
                 span.set_attribute("process.exit.code", getattr(exc, "returncode", 1))
                 span.set_status(trace.StatusCode.ERROR, str(exc))
                 raise
+
+
+class _RunningMigration(NamedTuple):
+    span: trace.Span
+    token: Token[context.Context]
+    start: float
+    attributes: dict[str, AttributeValue]
+
+
+class OTelMigrateMixin(_MigrateBase):
+    """Measure each migration that ``migrate`` applies or unapplies.
+
+    Each migration runs inside a span, and its duration is recorded in the ``django.migration.duration``
+    histogram. Faked migrations are not measured, as they do not run.
+
+    Django has no signal for single migrations, so the mixin hooks into the progress callback of the
+    ``migrate`` command, which has to be overridden to use it. Add :class:`OTelCommandMixin` too to have
+    the migration spans as children of a span for the whole command.
+
+    Usage, in ``<app>/management/commands/migrate.py``::
+
+        from django.core.management.commands import migrate
+
+
+        class Command(OTelMigrateMixin, migrate.Command): ...
+    """
+
+    _otel_database: str = "default"
+    _otel_running: _RunningMigration | None = None
+
+    @override
+    def handle(self, *args: Any, **options: Any) -> None:
+        """Run the migrations, recording the one that fails."""
+        self._otel_database = options["database"]
+        try:
+            super().handle(*args, **options)
+        except Exception as exc:
+            if running := self._otel_running:
+                self._otel_running = None
+                running.span.record_exception(exc)
+                running.span.set_attribute("error.type", type(exc).__qualname__)
+                running.span.set_status(trace.StatusCode.ERROR, str(exc))
+                self._otel_end(running, {**running.attributes, "error.type": type(exc).__qualname__})
+            raise
+
+    @override
+    def migration_progress_callback(
+        self,
+        action: str,
+        migration: "Migration | None" = None,
+        fake: bool = False,
+    ) -> None:
+        """Start the span of a migration when it starts, and end it when it succeeds."""
+        super().migration_progress_callback(action, migration, fake)
+        if fake or migration is None:
+            return
+
+        operation, _, stage = action.partition("_")
+        if operation not in {"apply", "unapply"}:
+            return
+
+        if stage == "start":
+            attributes: dict[str, AttributeValue] = {
+                "django.migration.app": migration.app_label,
+                "django.migration.operation": operation,
+                "django.db.alias": self._otel_database,
+            }
+            span = tracer.start_span(
+                f"{operation} {migration.app_label}.{migration.name}",
+                attributes={**attributes, "django.migration.name": migration.name},
+                record_exception=False,
+                set_status_on_exception=False,
+            )
+            token = context.attach(trace.set_span_in_context(span))
+            self._otel_running = _RunningMigration(span, token, time.monotonic(), attributes)
+        elif stage == "success" and (running := self._otel_running):
+            self._otel_running = None
+            self._otel_end(running, running.attributes)
+
+    @staticmethod
+    def _otel_end(running: _RunningMigration, attributes: dict[str, AttributeValue]) -> None:
+        """Record the duration of ``running`` and end its span."""
+        migration_duration.record(time.monotonic() - running.start, attributes)
+        context.detach(running.token)
+        running.span.end()

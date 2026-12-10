@@ -68,6 +68,29 @@ Django only sends `post_migrate` to applications with a models module, so the mi
 
 Set `OTEL_MIGRATION_METRICS = False` to turn the migration metrics off.
 
+### Migration duration
+
+Django has no signal for single migrations, so measuring each one requires overriding the `migrate` command. Add `OTelMigrateMixin` to it, in `<app>/management/commands/migrate.py` of any application in `INSTALLED_APPS`:
+
+```python
+from django.core.management.commands import migrate
+from django_opentelemetry.commands import OTelCommandMixin, OTelMigrateMixin
+
+
+class Command(OTelCommandMixin, OTelMigrateMixin, migrate.Command):
+    pass
+```
+
+Each migration that is applied or unapplied then runs inside a span named after the operation and the migration, such as `apply orders.0002_order_status`, and its duration is recorded:
+
+| Metric | Type | Description |
+|---|---|---|
+| `django.migration.duration` | Histogram (s) | How long migrations ran, with `django.migration.app`, `django.migration.operation`, `django.db.alias` and, when the migration failed, `error.type`. |
+
+The spans have the same attributes, plus `django.migration.name`; the name is left out of the metric because it grows with every new migration. `OTelCommandMixin` is optional: with it, the migration spans are children of a span for the whole command. Faked migrations are not measured.
+
+If another application in `INSTALLED_APPS` also overrides `migrate`, Django uses the one that comes first: combine the mixin into that command instead.
+
 ## Management commands
 
 Add `OTelCommandMixin` to a management command to run it inside a span named after the command:
