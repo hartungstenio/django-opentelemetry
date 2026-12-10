@@ -10,6 +10,7 @@
 - [Installation](#installation)
 - [Task metrics](#task-metrics)
 - [Authentication metrics](#authentication-metrics)
+- [Migration metrics](#migration-metrics)
 - [Management commands](#management-commands)
 - [Trace context in models](#trace-context-in-models)
 - [Request logs](#request-logs)
@@ -52,6 +53,20 @@ Only what goes through `django.contrib.auth.authenticate()`, `login()` and `logo
 Usernames and other credentials are never recorded.
 
 Set `OTEL_AUTH_METRICS = False` to turn the authentication metrics off.
+
+## Migration metrics
+
+With `django_opentelemetry` in `INSTALLED_APPS`, the migrations executed by `migrate` are counted, from the `post_migrate` signal:
+
+| Metric | Type | Description |
+|---|---|---|
+| `django.migrations` | Counter | Migrations executed. `django.migration.operation` is `apply` or `unapply`, `django.migration.app` is the label of the application the migration belongs to and `django.db.alias` is the alias of the database. |
+
+Django only sends `post_migrate` to applications with a models module, so the migrations of an application without one are not counted.
+
+`migrate` usually runs in a short-lived process: configure a meter provider in it, and shut it down before the process exits, or the counts are lost.
+
+Set `OTEL_MIGRATION_METRICS = False` to turn the migration metrics off.
 
 ## Management commands
 
