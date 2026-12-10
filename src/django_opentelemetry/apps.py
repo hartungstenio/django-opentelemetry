@@ -30,4 +30,7 @@ class OpenTelemetryConfig(AppConfig):
         if features.should_collect_auth_metrics():
             from . import auth_signals  # noqa: F401, PLC0415
 
+        if features.should_collect_migration_metrics():
+            from . import migration_signals  # noqa: F401, PLC0415
+
         return super().ready()

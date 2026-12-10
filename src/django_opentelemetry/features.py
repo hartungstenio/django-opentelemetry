@@ -38,3 +38,11 @@ def should_collect_auth_metrics() -> bool:
     Defaults to True.
     """
     return getattr(settings, "OTEL_AUTH_METRICS", True)
+
+
+def should_collect_migration_metrics() -> bool:
+    """Return if migration metrics should be collected.
+
+    Defaults to True.
+    """
+    return getattr(settings, "OTEL_MIGRATION_METRICS", True)
