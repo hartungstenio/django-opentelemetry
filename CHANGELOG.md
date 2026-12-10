@@ -21,6 +21,7 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 - The `django.migration` event, emitted as an OpenTelemetry log record for each migration `migrate` applies or unapplies, with the name of the migration.
 - The `django.mail.send.failed` event, emitted as an OpenTelemetry log record by `OTelEmailBackendMixin` when messages fail, with the number of messages that failed.
 - A `django-opentelemetry` Agent Skill, following the [Library Skills](https://library-skills.io/) project, bundled with the package for integrating and using the library in Django projects.
+- Documentation of the model metrics (`Meta.metric_label`, `OTEL_EXTRA_MODELS`, `OTEL_MODEL_META` and `OTEL_MODEL_METRICS`) and of the Django Channels middleware in the README.
 
 ### Changed
 
