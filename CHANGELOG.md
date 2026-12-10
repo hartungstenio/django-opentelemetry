@@ -9,6 +9,10 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 ## [Unreleased]
 
+### Added
+
+- `django_opentelemetry.fields.TraceParentField`, a model field that stores a span context in the W3C `traceparent` format. With `auto_current_add=True` it stores the context of the current span when the instance is created, and with `auto_current=True` on every save, as `auto_now_add` and `auto_now` do for dates. Its value is a `TraceParent`, with `trace_id`, `span_id`, `sampled` and `span_context`, and the `trace_id` lookup filters by trace.
+
 ## [0.1.0] - 2026-12-06
 
 ### Added
