@@ -11,6 +11,7 @@
 - [Task metrics](#task-metrics)
 - [Authentication metrics](#authentication-metrics)
 - [Management commands](#management-commands)
+- [Trace context in models](#trace-context-in-models)
 - [License](#license)
 
 ## Installation
@@ -80,6 +81,71 @@ class Command(OTelCommandMixin, BaseCommand):
 ```
 
 Tracing is opt-in. Do not add the mixin to long-running commands, such as servers and workers: their span would never end and would become the parent of everything they do.
+
+## Trace context in models
+
+`TraceParentField` stores a span context in a model, in a single column, in the [W3C `traceparent` format](https://www.w3.org/TR/trace-context/#traceparent-header) (`00-<trace id>-<span id>-<trace flags>`).
+
+It can store the context of the span that is current when the instance is saved, so a row can be traced back to what created or changed it. The options work as `auto_now` and `auto_now_add` do for dates:
+
+```python
+from django.db import models
+from django_opentelemetry.fields import TraceParentField
+
+
+class Order(models.Model):
+    created_trace = TraceParentField(auto_current_add=True)  # when the instance is created
+    updated_trace = TraceParentField(auto_current=True)  # on every save
+    origin_trace = TraceParentField(blank=True)  # set by you
+```
+
+Either option makes the field blank and not editable, and the two cannot be used together. A save made outside of any span keeps the value the instance has, which on creation is the empty string, or `None` when the field is declared with `null=True`. As with `auto_now`, `QuerySet.update()` does not change the field, and `save(update_fields=...)` only does when the field is listed.
+
+Without the options, the field stores what you assign to it, such as the context a request arrived with, and validates that it is a `traceparent`.
+
+In Python the value is a `TraceParent`, a string with the parts of the context as properties:
+
+```python
+order.created_trace.trace_id  # "0af7651916cd43dd8448eb211c80319c"
+order.created_trace.span_id  # "b7ad6b7169203331"
+order.created_trace.sampled  # True when the trace was sampled
+order.created_trace.span_context  # an opentelemetry.trace.SpanContext, to link spans to it
+```
+
+Filter by trace with the `trace_id` lookup, which matches by the prefix of the stored value:
+
+```python
+Order.objects.filter(created_trace__trace_id="0af7651916cd43dd8448eb211c80319c")
+```
+
+### Indexing the field
+
+The lookup is a `LIKE '00-<trace id>-%'`, so the index has to serve prefix matches. On PostgreSQL an ordinary B-tree index only does that in a database with the `C` collation; in any other, the index needs the `varchar_pattern_ops` operator class.
+
+The simplest way is `db_index=True`, for which Django creates both the ordinary index and, on PostgreSQL, the one with `varchar_pattern_ops`:
+
+```python
+created_trace = TraceParentField(auto_current_add=True, db_index=True)
+```
+
+An index declared in `Meta.indexes` is created as written, so name the operator class there. This also lets the index leave out the rows that have no trace:
+
+```python
+class Order(models.Model):
+    created_trace = TraceParentField(auto_current_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["created_trace"],
+                name="order_created_trace_like",
+                opclasses=["varchar_pattern_ops"],
+                condition=~models.Q(created_trace=""),
+            ),
+        ]
+```
+
+Without `opclasses`, PostgreSQL scans the whole table for this lookup. On other databases, check the plan of the query before relying on an index.
 
 ## License
 
