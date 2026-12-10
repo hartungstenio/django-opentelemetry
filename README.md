@@ -12,6 +12,7 @@
 - [Authentication metrics](#authentication-metrics)
 - [Management commands](#management-commands)
 - [Trace context in models](#trace-context-in-models)
+- [Request logs](#request-logs)
 - [License](#license)
 
 ## Installation
@@ -146,6 +147,35 @@ class Order(models.Model):
 ```
 
 Without `opclasses`, PostgreSQL scans the whole table for this lookup. On other databases, check the plan of the query before relying on an index.
+
+## Request logs
+
+Django logs to `django.request`, `django.server` and `django.security.*` with the request object in the `request` attribute of the record. A handler that exports every attribute of the record, as the one of `opentelemetry-instrumentation-logging` does, cannot export an object: it warns about it on every record and exports the representation of the request, query string included.
+
+`RequestAttributesFilter` removes `request` from the record and records `http.request.method`, `url.path`, `http.route` (when the request was resolved) and `http.response.status_code` in its place. The query string is never recorded.
+
+Add it to the loggers in `LOGGING`:
+
+```python
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "request_attributes": {
+            "()": "django_opentelemetry.log.RequestAttributesFilter",
+        },
+    },
+    "loggers": {
+        "django.request": {"filters": ["request_attributes"]},
+        "django.server": {"filters": ["request_attributes"]},
+        "django.security": {"filters": ["request_attributes"]},
+    },
+}
+```
+
+A filter on a logger only sees what is logged to that very logger, not to its children, so `django.security.DisallowedHost` and the like need their own entry, or the filter on the handler instead.
+
+On a logger, the filter changes the record for every handler that follows, so a handler that needs the request, as `AdminEmailHandler` does, no longer finds it. Added to a single handler with `addFilter`, it changes the record only for that handler, on Python 3.12 and later.
 
 ## License
 
