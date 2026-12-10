@@ -12,6 +12,7 @@
 - [Authentication metrics](#authentication-metrics)
 - [Migration metrics](#migration-metrics)
 - [Management commands](#management-commands)
+- [E-mail](#e-mail)
 - [Trace context in models](#trace-context-in-models)
 - [Request logs](#request-logs)
 - [License](#license)
@@ -120,6 +121,34 @@ class Command(OTelCommandMixin, BaseCommand):
 ```
 
 Tracing is opt-in. Do not add the mixin to long-running commands, such as servers and workers: their span would never end and would become the parent of everything they do.
+
+## E-mail
+
+Django has no signal for e-mails, so measuring them requires overriding the e-mail backend. Add `OTelEmailBackendMixin` to the backend you use, in a module of your project:
+
+```python
+from django.core.mail.backends import smtp
+from django_opentelemetry.mail import OTelEmailBackendMixin
+
+
+class EmailBackend(OTelEmailBackendMixin, smtp.EmailBackend):
+    pass
+```
+
+And point `EMAIL_BACKEND`, or the `BACKEND` of a mailer in `MAILERS` on Django 6.1 and later, to it. Any backend works, including those of third-party packages.
+
+Each call to `send_messages`, which is how every e-mail is sent, including those of `send_mail`, `mail_admins` and `AdminEmailHandler`, then runs inside a `send_messages` span and is measured:
+
+| Metric | Type | Description |
+|---|---|---|
+| `django.mail.messages` | Counter | Messages the backend was asked to send. `django.mail.result` is `success` or `failure`, with `error.type` when the backend raised an exception. |
+| `django.mail.send.duration` | Histogram (s) | How long the calls to `send_messages` took, with `error.type` when they failed. |
+
+Every metric has `django.mail.backend`, the dotted path of the backend, and, for a mailer of `MAILERS`, `django.mail.mailer`, its alias. The span has the same attributes, plus `django.mail.message.count`, the number of messages in the call.
+
+A backend that fails silently returns how many messages it sent: the remaining ones are counted as failures, without `error.type`. When the backend raises an exception, there is no way to know how many messages it sent before it, so all the messages of the call are counted as failures.
+
+Addresses, subjects and bodies are never recorded.
 
 ## Trace context in models
 
