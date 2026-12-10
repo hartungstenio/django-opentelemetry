@@ -9,6 +9,8 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Added
 
 - `django_opentelemetry.fields.TraceParentField`, a model field that stores a span context in the W3C `traceparent` format. With `auto_current_add=True` it stores the context of the current span when the instance is created, and with `auto_current=True` on every save, as `auto_now_add` and `auto_now` do for dates. Its value is a `TraceParent`, with `trace_id`, `span_id`, `sampled` and `span_context`, and the `trace_id` lookup filters by trace.
@@ -53,3 +55,7 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
   - `django_tasks_started` has no replacement.
 - **Breaking:** the attributes of the task metrics are now `messaging.system.name` (`django_tasks`), `messaging.destination.name` (the queue), `messaging.operation.name`, `django.tasks.backend` and `django.tasks.task.name`, in place of `backend` and `queue_name`.
 - The `channels` extra now declares `asgiref`, which the Channels middleware imports directly.
+
+[Unreleased]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/hartungstenio/django-opentelemetry/compare/0.0.3...v0.1.0
