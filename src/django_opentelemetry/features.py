@@ -48,3 +48,11 @@ def should_collect_migration_metrics() -> bool:
     Defaults to True.
     """
     return getattr(settings, "OTEL_MIGRATION_METRICS", True)
+
+
+def should_add_auth_event_user_attributes() -> bool:
+    """Return if the login event should have the id of the user and the address of the client.
+
+    Defaults to False, as both are personal data.
+    """
+    return getattr(settings, "OTEL_AUTH_EVENT_USER_ATTRIBUTES", False)

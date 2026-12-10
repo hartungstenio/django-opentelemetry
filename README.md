@@ -48,14 +48,20 @@ With `django_opentelemetry` in `INSTALLED_APPS`, the logins and logouts announce
 
 | Metric | Type | Description |
 |---|---|---|
-| `django.auth.logins` | Counter | Login attempts. `django.auth.login.result` is `success` or `failure`; successful logins also have `django.auth.backend`, the dotted path of the backend that accepted the user. |
-| `django.auth.logouts` | Counter | Logouts. |
+| `django.auth.logins` | Counter | Login attempts. `django.auth.login.result` is `success` or `failure`; successful logins also have `django.auth.backend`, the dotted path of the backend that accepted the user. Failed logins have no backend, as Django tries every backend and does not say which one rejected the user. |
+| `django.auth.logouts` | Counter | Logouts, with `django.auth.backend`, the dotted path of the backend that logged the user in. |
 
 Only what goes through `django.contrib.auth.authenticate()`, `login()` and `logout()` is counted. Authentication that does not use them, as most token authentication of API frameworks, is not.
 
+Each login, successful or not, also emits the `django.auth.login` event, as an OpenTelemetry log record in the context of the current span. It has the attributes of the `django.auth.logins` counter, with severity `INFO` for successful logins and `WARN` for failed ones.
+
+Each logout of a logged in user emits the `django.auth.logout` event, with the attributes of the `django.auth.logouts` counter and severity `INFO`. Sessions that expire or are deleted without a call to `logout()` emit nothing.
+
+The id of the user and the address of the client are personal data, so they are only added to the events with `OTEL_AUTH_EVENT_USER_ATTRIBUTES = True`: `user.id`, the primary key of the user, on successful logins and on logouts, and `client.address`, the `REMOTE_ADDR` of the request, when there is one. Behind a proxy, `REMOTE_ADDR` is the address of the proxy.
+
 Usernames and other credentials are never recorded.
 
-Set `OTEL_AUTH_METRICS = False` to turn the authentication metrics off.
+Set `OTEL_AUTH_METRICS = False` to turn the authentication metrics and events off.
 
 ## Migration metrics
 
