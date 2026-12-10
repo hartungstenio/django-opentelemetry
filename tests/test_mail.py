@@ -9,6 +9,8 @@ from django.core.mail.backends import locmem
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.mail.message import EmailMessage
 from django.test import override_settings
+from opentelemetry import trace
+from opentelemetry.logs import SeverityNumber
 from opentelemetry.trace import SpanKind, StatusCode
 
 from django_opentelemetry.mail import OTelEmailBackendMixin
@@ -18,6 +20,7 @@ from .utils import get_data_point
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter
     from opentelemetry.sdk.metrics.export import InMemoryMetricReader
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
@@ -151,3 +154,49 @@ def test_telemetry_uses_the_package_scope(
         if any(metric.name == "django.mail.messages" for metric in scope_metric.metrics)
     }
     assert scopes == {"django_opentelemetry"}
+
+
+def test_backend_error_emits_event(
+    span_exporter: InMemorySpanExporter, log_exporter: InMemoryLogRecordExporter
+) -> None:
+    span_exporter.clear()
+    log_exporter.clear()
+
+    with pytest.raises(ConnectionRefusedError):
+        FailingBackend().send_messages(_messages(2))
+
+    (log,) = log_exporter.get_finished_logs()
+    record = log.log_record
+    assert record.event_name == "django.mail.send.failed"
+    assert record.severity_number is SeverityNumber.ERROR
+    assert record.attributes == {
+        "django.mail.backend": "tests.test_mail.FailingBackend",
+        "error.type": "ConnectionRefusedError",
+        "django.mail.message.count": 2,
+        "django.mail.message.failed.count": 2,
+    }
+    (span,) = span_exporter.get_finished_spans()
+    assert record.context is not None
+    assert trace.get_current_span(record.context).get_span_context() == span.get_span_context()
+
+
+def test_messages_failed_silently_emit_event(log_exporter: InMemoryLogRecordExporter) -> None:
+    log_exporter.clear()
+
+    PartialBackend().send_messages(_messages(3))
+
+    (log,) = log_exporter.get_finished_logs()
+    assert log.log_record.event_name == "django.mail.send.failed"
+    assert log.log_record.attributes == {
+        "django.mail.backend": "tests.test_mail.PartialBackend",
+        "django.mail.message.count": 3,
+        "django.mail.message.failed.count": 1,
+    }
+
+
+def test_sent_messages_emit_no_event(log_exporter: InMemoryLogRecordExporter) -> None:
+    log_exporter.clear()
+
+    Backend().send_messages(_messages(2))
+
+    assert log_exporter.get_finished_logs() == ()

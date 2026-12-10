@@ -158,6 +158,8 @@ Every metric has `django.mail.backend`, the dotted path of the backend, and, for
 
 A backend that fails silently returns how many messages it sent: the remaining ones are counted as failures, without `error.type`. When the backend raises an exception, there is no way to know how many messages it sent before it, so all the messages of the call are counted as failures.
 
+When messages fail, the `django.mail.send.failed` event is emitted, as an OpenTelemetry log record with severity `ERROR`, in the context of the `send_messages` span. It has the attributes of the metrics, `django.mail.message.count`, the number of messages in the call, and `django.mail.message.failed.count`, the number of messages that failed. The message of the exception is left out, as the exceptions of `smtplib` have the addresses in it.
+
 Addresses, subjects and bodies are never recorded.
 
 ## Trace context in models
