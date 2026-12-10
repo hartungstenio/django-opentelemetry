@@ -130,3 +130,24 @@ def test_no_messages_are_not_measured(span_exporter: InMemorySpanExporter) -> No
     assert Backend().send_messages([]) == 0
 
     assert span_exporter.get_finished_spans() == ()
+
+
+def test_telemetry_uses_the_package_scope(
+    span_exporter: InMemorySpanExporter, metric_reader: InMemoryMetricReader
+) -> None:
+    span_exporter.clear()
+
+    Backend().send_messages(_messages(1))
+
+    (span,) = span_exporter.get_finished_spans()
+    assert span.instrumentation_scope is not None
+    assert span.instrumentation_scope.name == "django_opentelemetry"
+    metrics_data = metric_reader.get_metrics_data()
+    assert metrics_data is not None
+    scopes = {
+        scope_metric.scope.name
+        for resource_metric in metrics_data.resource_metrics
+        for scope_metric in resource_metric.scope_metrics
+        if any(metric.name == "django.mail.messages" for metric in scope_metric.metrics)
+    }
+    assert scopes == {"django_opentelemetry"}

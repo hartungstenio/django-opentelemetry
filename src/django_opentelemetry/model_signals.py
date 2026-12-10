@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from django.db import models
 
-meter: metrics.Meter = metrics.get_meter(__name__)
+meter: metrics.Meter = metrics.get_meter("django_opentelemetry")
 
 model_inserts: metrics.Counter = meter.create_counter(
     "django.model.inserts",

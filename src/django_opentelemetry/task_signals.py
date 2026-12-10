@@ -24,7 +24,7 @@ except ImportError:
 
 
 if django_native_signals or django_tasks_signals:
-    meter: metrics.Meter = metrics.get_meter(__name__)
+    meter: metrics.Meter = metrics.get_meter("django_opentelemetry")
 
     sent_messages: metrics.Counter = meter.create_counter(
         "messaging.client.sent.messages",
