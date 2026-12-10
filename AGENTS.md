@@ -21,7 +21,8 @@
 - Preserve strict typing and existing type annotations; production code is checked with mypy and Pyrefly.
 - Follow the existing Ruff configuration, including a 120-character line limit.
 - Read all `OTEL_*` Django settings exclusively through the accessors in `src/django_opentelemetry/features.py`; never call `getattr(settings, "OTEL_*", ...)` directly elsewhere.
-- Depend only on `opentelemetry-api` at runtime; the SDK is a test dependency.
+- Depend only on `opentelemetry-api` and `opentelemetry-semantic-conventions` at runtime; the SDK is a test dependency.
+- Use the constants of the stable `opentelemetry.semconv.attributes` modules for attribute names they define; never import `opentelemetry.semconv._incubating`, which has no stability guarantees.
 - Follow the OpenTelemetry semantic conventions for span, metric, and attribute names whenever one exists.
 - Code that needs an optional package must not be imported unless that package is installed.
 

@@ -25,6 +25,7 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 - Every span and metric is now emitted under the `django_opentelemetry` instrumentation scope, instead of one scope per module (such as `django_opentelemetry.commands` and `django_opentelemetry.auth_signals`).
 - `opentelemetry-api` 1.46 or later is now required, for the stable logs API.
+- `opentelemetry-semantic-conventions` is now a dependency, for the names of the stable attributes.
 - The `django.auth.logouts` counter now has `django.auth.backend`, the backend that logged the user in.
 
 ## [0.1.0] - 2026-12-06

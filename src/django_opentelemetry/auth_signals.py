@@ -8,6 +8,7 @@ from django.contrib.auth import BACKEND_SESSION_KEY
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
 from django.dispatch import receiver
 from opentelemetry import logs, metrics
+from opentelemetry.semconv.attributes.client_attributes import CLIENT_ADDRESS
 
 from . import features
 
@@ -44,7 +45,7 @@ def _emit(
         if (user_id := getattr(user, "pk", None)) is not None:
             event_attributes["user.id"] = str(user_id)
         if request is not None and (address := request.META.get("REMOTE_ADDR")):
-            event_attributes["client.address"] = address
+            event_attributes[CLIENT_ADDRESS] = address
     logger.emit(event_name=event_name, severity_number=severity, attributes=event_attributes)
 
 
