@@ -12,6 +12,7 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 ### Added
 
 - `django_opentelemetry.fields.TraceParentField`, a model field that stores a span context in the W3C `traceparent` format. With `auto_current_add=True` it stores the context of the current span when the instance is created, and with `auto_current=True` on every save, as `auto_now_add` and `auto_now` do for dates. Its value is a `TraceParent`, with `trace_id`, `span_id`, `sampled` and `span_context`, and the `trace_id` lookup filters by trace.
+- `django_opentelemetry.log.RequestAttributesFilter`, a logging filter that replaces the request object Django attaches to the records of `django.request`, `django.server` and `django.security.*` with `http.request.method`, `url.path`, `http.route` and `http.response.status_code`, so handlers that export every attribute of the record can export them.
 
 ## [0.1.0] - 2026-12-06
 
