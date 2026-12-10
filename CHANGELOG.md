@@ -58,4 +58,4 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 [Unreleased]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/hartungstenio/django-opentelemetry/compare/0.0.3...v0.1.0
+[0.1.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.0.3...v0.1.0
