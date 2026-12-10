@@ -11,6 +11,7 @@ from opentelemetry import context, metrics, trace
 from opentelemetry.semconv.attributes.error_attributes import ERROR_TYPE
 
 from ._compat import override
+from ._errors import exception_type
 
 if TYPE_CHECKING:
     from contextvars import Token
@@ -83,13 +84,13 @@ class OTelCommandMixin(_Base):
             except SystemExit as exc:
                 # Not recorded as an exception: exiting is how a command ends, and exit code 0 is a success.
                 if exit_code := _exit_code(exc):
-                    span.set_attribute(ERROR_TYPE, type(exc).__qualname__)
+                    span.set_attribute(ERROR_TYPE, exception_type(exc))
                     span.set_attribute("process.exit.code", exit_code)
                     span.set_status(trace.StatusCode.ERROR)
                 raise
             except Exception as exc:
                 span.record_exception(exc)
-                span.set_attribute(ERROR_TYPE, type(exc).__qualname__)
+                span.set_attribute(ERROR_TYPE, exception_type(exc))
                 span.set_attribute("process.exit.code", getattr(exc, "returncode", 1))
                 span.set_status(trace.StatusCode.ERROR, str(exc))
                 raise
@@ -133,9 +134,9 @@ class OTelMigrateMixin(_MigrateBase):
             if running := self._otel_running:
                 self._otel_running = None
                 running.span.record_exception(exc)
-                running.span.set_attribute(ERROR_TYPE, type(exc).__qualname__)
+                running.span.set_attribute(ERROR_TYPE, exception_type(exc))
                 running.span.set_status(trace.StatusCode.ERROR, str(exc))
-                self._otel_end(running, {**running.attributes, ERROR_TYPE: type(exc).__qualname__})
+                self._otel_end(running, {**running.attributes, ERROR_TYPE: exception_type(exc)})
             raise
 
     @override

@@ -81,7 +81,7 @@ def test_task_execution(metric_reader: InMemoryMetricReader) -> None:
 
 def test_task_failure(metric_reader: InMemoryMetricReader) -> None:
     processed = attributes("failing_task", "immediate") | PROCESS
-    failed = processed | {"error.type": "builtins.RuntimeError"}
+    failed = processed | {"error.type": "RuntimeError"}
 
     failing_task.using(backend="immediate").enqueue()
 
@@ -91,7 +91,7 @@ def test_task_failure(metric_reader: InMemoryMetricReader) -> None:
 
 
 def test_task_failure_event(log_exporter: InMemoryLogRecordExporter) -> None:
-    failed = attributes("failing_task", "immediate") | PROCESS | {"error.type": "builtins.RuntimeError"}
+    failed = attributes("failing_task", "immediate") | PROCESS | {"error.type": "RuntimeError"}
     log_exporter.clear()
 
     result = failing_task.using(backend="immediate").enqueue()
@@ -105,7 +105,7 @@ def test_task_failure_event(log_exporter: InMemoryLogRecordExporter) -> None:
     stacktrace = event_attributes.pop("exception.stacktrace")
     assert isinstance(stacktrace, str)
     assert "RuntimeError" in stacktrace
-    assert event_attributes == failed | {"exception.type": "builtins.RuntimeError", "messaging.message.id": result.id}
+    assert event_attributes == failed | {"exception.type": "RuntimeError", "messaging.message.id": result.id}
 
 
 def test_successful_task_emits_no_event(log_exporter: InMemoryLogRecordExporter) -> None:

@@ -41,7 +41,7 @@ class TestOTelCommandMixin:
         (span,) = span_exporter.get_finished_spans()
         assert span.status.status_code is StatusCode.ERROR
         assert span.attributes is not None
-        assert span.attributes["error.type"] == "CommandError"
+        assert span.attributes["error.type"] == "django.core.management.base.CommandError"
         assert span.attributes["process.exit.code"] == 3  # noqa: PLR2004
         assert [event.name for event in span.events] == ["exception"]
 
