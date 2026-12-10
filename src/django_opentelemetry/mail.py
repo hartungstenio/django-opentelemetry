@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 else:
     _Base = object
 
-tracer: trace.Tracer = trace.get_tracer(__name__)
-meter: metrics.Meter = metrics.get_meter(__name__)
+tracer: trace.Tracer = trace.get_tracer("django_opentelemetry")
+meter: metrics.Meter = metrics.get_meter("django_opentelemetry")
 
 messages: metrics.Counter = meter.create_counter(
     "django.mail.messages",

@@ -17,6 +17,10 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 - `django_opentelemetry.commands.OTelMigrateMixin`, a mixin for an overridden `migrate` command that runs each migration inside a span and records its duration in the `django.migration.duration` histogram, with `error.type` when it fails.
 - `django_opentelemetry.mail.OTelEmailBackendMixin`, a mixin for e-mail backends that runs each call to `send_messages` inside a span, counts the messages in the `django.mail.messages` counter, as a `success` or a `failure`, and records the duration of the call in the `django.mail.send.duration` histogram, with the backend and, on Django 6.1 and later, the alias of the mailer.
 
+### Changed
+
+- Every span and metric is now emitted under the `django_opentelemetry` instrumentation scope, instead of one scope per module (such as `django_opentelemetry.commands` and `django_opentelemetry.auth_signals`).
+
 ## [0.1.0] - 2026-12-06
 
 ### Added

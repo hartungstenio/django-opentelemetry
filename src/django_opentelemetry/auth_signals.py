@@ -11,7 +11,7 @@ from opentelemetry import metrics
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-meter: metrics.Meter = metrics.get_meter(__name__)
+meter: metrics.Meter = metrics.get_meter("django_opentelemetry")
 
 logins: metrics.Counter = meter.create_counter(
     "django.auth.logins",

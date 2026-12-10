@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from django.apps import AppConfig
     from django.db.migrations import Migration
 
-meter: metrics.Meter = metrics.get_meter(__name__)
+meter: metrics.Meter = metrics.get_meter("django_opentelemetry")
 
 migrations: metrics.Counter = meter.create_counter(
     "django.migrations",

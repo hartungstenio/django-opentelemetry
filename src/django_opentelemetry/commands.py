@@ -22,8 +22,8 @@ else:
     _Base = object
     _MigrateBase = object
 
-tracer: trace.Tracer = trace.get_tracer(__name__)
-meter: metrics.Meter = metrics.get_meter(__name__)
+tracer: trace.Tracer = trace.get_tracer("django_opentelemetry")
+meter: metrics.Meter = metrics.get_meter("django_opentelemetry")
 
 migration_duration: metrics.Histogram = meter.create_histogram(
     "django.migration.duration",
