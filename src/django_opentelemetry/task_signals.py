@@ -1,4 +1,4 @@
-"""Task metrics."""
+"""Task metrics and events."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 import django
 from django.dispatch import receiver
-from opentelemetry import metrics
+from opentelemetry import logs, metrics
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -25,6 +25,7 @@ except ImportError:
 
 if django_native_signals or django_tasks_signals:
     meter: metrics.Meter = metrics.get_meter("django_opentelemetry")
+    logger: logs.Logger = logs.get_logger("django_opentelemetry")
 
     sent_messages: metrics.Counter = meter.create_counter(
         "messaging.client.sent.messages",
@@ -65,8 +66,10 @@ if django_native_signals or django_tasks_signals:
 
     class _TaskError(Protocol):
         exception_class_path: str
+        traceback: str
 
     class _TaskResult(Protocol):
+        id: str
         status: str
         task: _Task
         backend: str
@@ -102,6 +105,18 @@ if django_native_signals or django_tasks_signals:
                 task_attributes,
             )
 
+    def _emit_task_failed(task_result: _TaskResult, task_attributes: Mapping[str, str]) -> None:
+        """Emit the ``django.tasks.task.failed`` event, with the exception that made the task fail."""
+        event_attributes = {**task_attributes, "messaging.message.id": task_result.id}
+        if errors := task_result.errors:
+            event_attributes["exception.type"] = errors[-1].exception_class_path
+            event_attributes["exception.stacktrace"] = errors[-1].traceback
+        logger.emit(
+            event_name="django.tasks.task.failed",
+            severity_number=logs.SeverityNumber.ERROR,
+            attributes=event_attributes,
+        )
+
     def on_task_finished(*, task_result: _TaskResult, **_kwargs: Mapping[str, Any]) -> None:
         """Count the finished task, which is no longer running, and record how long it ran."""
         task_attributes = _task_attributes(task_result, "process")
@@ -110,6 +125,7 @@ if django_native_signals or django_tasks_signals:
         if task_result.status == "FAILED":
             errors = task_result.errors
             task_attributes["error.type"] = errors[-1].exception_class_path if errors else "_OTHER"
+            _emit_task_failed(task_result, task_attributes)
 
         consumed_messages.add(1, task_attributes)
         if task_result.started_at and task_result.finished_at:

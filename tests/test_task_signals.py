@@ -3,11 +3,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
+from opentelemetry.logs import SeverityNumber
 
 from .utils import get_data_point
 
 if TYPE_CHECKING:
     from django.tasks import task
+    from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter
     from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 else:
     django_tasks = pytest.importorskip("django.tasks")
@@ -86,3 +88,29 @@ def test_task_failure(metric_reader: InMemoryMetricReader) -> None:
     assert get_data_point(metric_reader, "django.tasks.running", processed).value == 0
     assert get_data_point(metric_reader, "messaging.client.consumed.messages", failed).value == 1
     assert get_data_point(metric_reader, "messaging.process.duration", failed).count == 1
+
+
+def test_task_failure_event(log_exporter: InMemoryLogRecordExporter) -> None:
+    failed = attributes("failing_task", "immediate") | PROCESS | {"error.type": "builtins.RuntimeError"}
+    log_exporter.clear()
+
+    result = failing_task.using(backend="immediate").enqueue()
+
+    (log,) = log_exporter.get_finished_logs()
+    record = log.log_record
+    assert record.event_name == "django.tasks.task.failed"
+    assert record.severity_number is SeverityNumber.ERROR
+    assert record.attributes is not None
+    event_attributes = dict(record.attributes)
+    stacktrace = event_attributes.pop("exception.stacktrace")
+    assert isinstance(stacktrace, str)
+    assert "RuntimeError" in stacktrace
+    assert event_attributes == failed | {"exception.type": "builtins.RuntimeError", "messaging.message.id": result.id}
+
+
+def test_successful_task_emits_no_event(log_exporter: InMemoryLogRecordExporter) -> None:
+    log_exporter.clear()
+
+    noop_task.using(backend="immediate").enqueue()
+
+    assert log_exporter.get_finished_logs() == ()
