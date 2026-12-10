@@ -3,6 +3,8 @@
 [![PyPI - Version](https://img.shields.io/pypi/v/django-opentelemetry.svg)](https://pypi.org/project/django-opentelemetry)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/django-opentelemetry.svg)](https://pypi.org/project/django-opentelemetry)
 
+Following the [Library Skills](https://library-skills.io/) project, the installed package includes a `django-opentelemetry` Agent Skill under `django_opentelemetry/.agents/skills/django-opentelemetry/SKILL.md` to help coding agents integrate and use the library in Django projects.
+
 -----
 
 ## Table of Contents
