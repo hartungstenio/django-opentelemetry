@@ -10,6 +10,8 @@ from opentelemetry import logs, metrics
 from opentelemetry.semconv.attributes.error_attributes import ERROR_TYPE, ErrorTypeValues
 from opentelemetry.semconv.attributes.exception_attributes import EXCEPTION_STACKTRACE, EXCEPTION_TYPE
 
+from ._errors import class_path_type
+
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from datetime import datetime
@@ -111,7 +113,7 @@ if django_native_signals or django_tasks_signals:
         """Emit the ``django.tasks.task.failed`` event, with the exception that made the task fail."""
         event_attributes = {**task_attributes, "messaging.message.id": task_result.id}
         if errors := task_result.errors:
-            event_attributes[EXCEPTION_TYPE] = errors[-1].exception_class_path
+            event_attributes[EXCEPTION_TYPE] = class_path_type(errors[-1].exception_class_path)
             event_attributes[EXCEPTION_STACKTRACE] = errors[-1].traceback
         logger.emit(
             event_name="django.tasks.task.failed",
@@ -126,7 +128,9 @@ if django_native_signals or django_tasks_signals:
 
         if task_result.status == "FAILED":
             errors = task_result.errors
-            task_attributes[ERROR_TYPE] = errors[-1].exception_class_path if errors else ErrorTypeValues.OTHER.value
+            task_attributes[ERROR_TYPE] = (
+                class_path_type(errors[-1].exception_class_path) if errors else ErrorTypeValues.OTHER.value
+            )
             _emit_task_failed(task_result, task_attributes)
 
         consumed_messages.add(1, task_attributes)

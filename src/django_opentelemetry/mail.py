@@ -9,6 +9,7 @@ from opentelemetry import logs, metrics, trace
 from opentelemetry.semconv.attributes.error_attributes import ERROR_TYPE
 
 from ._compat import override
+from ._errors import exception_type
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -92,7 +93,7 @@ class OTelEmailBackendMixin(_Base):
             try:
                 sent = super().send_messages(email_messages) or 0
             except Exception as exc:
-                failure = {**attributes, ERROR_TYPE: type(exc).__qualname__}
+                failure = {**attributes, ERROR_TYPE: exception_type(exc)}
                 span.set_attribute(ERROR_TYPE, failure[ERROR_TYPE])
                 send_duration.record(time.monotonic() - start, failure)
                 messages.add(total, {**failure, "django.mail.result": "failure"})
