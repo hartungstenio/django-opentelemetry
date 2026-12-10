@@ -38,7 +38,9 @@ With `django_opentelemetry` in `INSTALLED_APPS`, the tasks of Django's task fram
 
 Every metric has the attributes `messaging.system.name` (`django_tasks`), `messaging.destination.name` (the queue), `messaging.operation.name`, `django.tasks.backend` (the alias of the backend) and `django.tasks.task.name` (the dotted path of the task function).
 
-Set `OTEL_TASK_METRICS = False` to turn the task metrics off.
+When a task fails, the `django.tasks.task.failed` event is emitted, as an OpenTelemetry log record with severity `ERROR`, in the context of the span that is current when the task finishes. It has the attributes of the metrics, plus `error.type`, `messaging.message.id` (the id of the task result) and, when the backend recorded the exception, `exception.type` and `exception.stacktrace`.
+
+Set `OTEL_TASK_METRICS = False` to turn the task metrics and the event off.
 
 ## Authentication metrics
 
