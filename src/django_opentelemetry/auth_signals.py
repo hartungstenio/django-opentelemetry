@@ -1,11 +1,15 @@
 """Authentication metrics."""
 
-from collections.abc import Mapping
-from typing import Any
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
 from django.dispatch import receiver
 from opentelemetry import metrics
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 meter: metrics.Meter = metrics.get_meter(__name__)
 

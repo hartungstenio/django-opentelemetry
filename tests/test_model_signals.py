@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import pytest
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, MetricsData
 

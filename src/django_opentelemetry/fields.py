@@ -1,6 +1,7 @@
 """Model fields that store trace context."""
 
-from collections.abc import Sequence
+from __future__ import annotations
+
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 from django.core import checks
@@ -13,6 +14,8 @@ from opentelemetry import trace
 from ._compat import override
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from django.db.backends.base.base import BaseDatabaseWrapper
     from django.db.models.expressions import Expression
     from django.db.models.sql.compiler import SQLCompiler
@@ -34,7 +37,7 @@ class TraceParent(str):
     __slots__: tuple[str, ...] = ()
 
     @classmethod
-    def from_span_context(cls, span_context: trace.SpanContext) -> "TraceParent":
+    def from_span_context(cls, span_context: trace.SpanContext) -> TraceParent:
         """Return ``span_context`` in the ``traceparent`` format."""
         return cls(
             f"{_VERSION}-{trace.format_trace_id(span_context.trace_id)}"
@@ -195,8 +198,8 @@ class TraceParentField(_CharField[_ST_contra, _GT_co]):
     def from_db_value(
         self,
         value: str | None,
-        _expression: "Expression",
-        _connection: "BaseDatabaseWrapper",
+        _expression: Expression,
+        _connection: BaseDatabaseWrapper,
     ) -> TraceParent | None:
         """Give the stored string the properties of a :class:`TraceParent`."""
         return value if value is None else TraceParent(value)
@@ -234,7 +237,7 @@ class TraceID(_Lookup):
     prepare_rhs = False
 
     @override
-    def as_sql(self, compiler: "SQLCompiler", connection: "BaseDatabaseWrapper") -> tuple[str, Any]:
+    def as_sql(self, compiler: SQLCompiler, connection: BaseDatabaseWrapper) -> tuple[str, Any]:
         """Match by the prefix every ``traceparent`` of the trace starts with."""
         prefix = f"{_VERSION}-{str(self.rhs).lower()}-"
         return StartsWith(self.lhs, prefix).as_sql(compiler, connection)

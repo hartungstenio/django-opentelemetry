@@ -1,14 +1,19 @@
 """Model metrics."""
 
-from collections.abc import Mapping
-from typing import Any
+from __future__ import annotations
 
-from django.db import models
+from typing import TYPE_CHECKING, Any
+
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from opentelemetry import metrics
 
 from . import features
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from django.db import models
 
 meter: metrics.Meter = metrics.get_meter(__name__)
 

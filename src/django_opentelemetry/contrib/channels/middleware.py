@@ -1,23 +1,27 @@
 """Django Channels middleware for OpenTelemetry tracing."""
 
+from __future__ import annotations
+
 from collections.abc import Awaitable, Callable, Mapping, MutableMapping
 from timeit import default_timer
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
-from asgiref.typing import ASGI3Application
+from asgiref.typing import ASGI3Application  # noqa: TC002 - the channels extra declares asgiref for this import
 from opentelemetry import metrics, trace
 from opentelemetry.instrumentation.asgi import (
     OpenTelemetryMiddleware as OTelASGIMiddleware,
 )
-from opentelemetry.instrumentation.asgi.types import (
-    ClientRequestHook,
-    ClientResponseHook,
-    ServerRequestHook,
-)
-from opentelemetry.util.http import ExcludeList
-from opentelemetry.util.types import AttributeValue
 
 from django_opentelemetry._compat import override
+
+if TYPE_CHECKING:
+    from opentelemetry.instrumentation.asgi.types import (
+        ClientRequestHook,
+        ClientResponseHook,
+        ServerRequestHook,
+    )
+    from opentelemetry.util.http import ExcludeList
+    from opentelemetry.util.types import AttributeValue
 
 Scope = MutableMapping[str, Any]
 

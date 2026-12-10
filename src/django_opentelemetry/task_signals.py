@@ -1,12 +1,16 @@
 """Task metrics."""
 
-from collections.abc import Mapping, Sequence
-from datetime import datetime
-from typing import Any, Protocol
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Protocol
 
 import django
 from django.dispatch import receiver
 from opentelemetry import metrics
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from datetime import datetime
 
 if django.VERSION >= (6, 0):
     from django.tasks import signals as django_native_signals

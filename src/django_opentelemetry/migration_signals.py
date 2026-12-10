@@ -1,13 +1,18 @@
 """Migration metrics."""
 
-from collections.abc import Mapping
-from typing import Any
+from __future__ import annotations
 
-from django.apps import AppConfig
-from django.db.migrations import Migration
+from typing import TYPE_CHECKING, Any
+
 from django.db.models.signals import post_migrate
 from django.dispatch import receiver
 from opentelemetry import metrics
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from django.apps import AppConfig
+    from django.db.migrations import Migration
 
 meter: metrics.Meter = metrics.get_meter(__name__)
 

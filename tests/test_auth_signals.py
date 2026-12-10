@@ -1,9 +1,15 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import pytest
 from django.contrib.auth.models import User
-from django.test import Client
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
 from .utils import get_data_point
+
+if TYPE_CHECKING:
+    from django.test import Client
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
 pytestmark = pytest.mark.django_db
 

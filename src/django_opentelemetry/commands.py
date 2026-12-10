@@ -1,20 +1,23 @@
 """Tracing of management commands."""
 
+from __future__ import annotations
+
 import os
 import sys
 import time
-from contextvars import Token
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from opentelemetry import context, metrics, trace
-from opentelemetry.util.types import AttributeValue
 
 from ._compat import override
 
 if TYPE_CHECKING:
+    from contextvars import Token
+
     from django.core.management.base import BaseCommand as _Base
     from django.core.management.commands.migrate import Command as _MigrateBase
     from django.db.migrations import Migration
+    from opentelemetry.util.types import AttributeValue
 else:
     _Base = object
     _MigrateBase = object
@@ -138,7 +141,7 @@ class OTelMigrateMixin(_MigrateBase):
     def migration_progress_callback(
         self,
         action: str,
-        migration: "Migration | None" = None,
+        migration: Migration | None = None,
         fake: bool = False,
     ) -> None:
         """Start the span of a migration when it starts, and end it when it succeeds."""
