@@ -1,7 +1,11 @@
-from collections.abc import Mapping
-from typing import Any
+from __future__ import annotations
 
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
 
 def get_data_point(metric_reader: InMemoryMetricReader, name: str, attributes: Mapping[str, Any]) -> Any:  # noqa: ANN401

@@ -1,8 +1,14 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import pytest
 from django.core.management import call_command
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
 from .utils import get_data_point
+
+if TYPE_CHECKING:
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
 pytestmark = pytest.mark.django_db(transaction=True)
 

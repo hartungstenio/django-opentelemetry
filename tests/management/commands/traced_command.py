@@ -1,13 +1,18 @@
+from __future__ import annotations
+
 import sys
-from argparse import ArgumentParser
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from django.core.management.base import BaseCommand, CommandError
 from opentelemetry import trace
-from opentelemetry.util.types import AttributeValue
 
 from django_opentelemetry._compat import override
 from django_opentelemetry.commands import OTelCommandMixin
+
+if TYPE_CHECKING:
+    from argparse import ArgumentParser
+
+    from opentelemetry.util.types import AttributeValue
 
 
 class Command(OTelCommandMixin, BaseCommand):

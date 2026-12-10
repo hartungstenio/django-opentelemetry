@@ -1,5 +1,7 @@
 """Read by Django to configure :mod:`django_opentelemetry`."""
 
+from __future__ import annotations
+
 from django.apps import AppConfig
 from django.db.models import options
 from django.utils.translation import gettext_lazy as _

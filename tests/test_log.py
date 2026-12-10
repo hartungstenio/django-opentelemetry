@@ -1,11 +1,16 @@
+from __future__ import annotations
+
 import logging
 import sys
+from typing import TYPE_CHECKING
 
 import pytest
-from django.test import RequestFactory
 from django.urls import resolve
 
 from django_opentelemetry.log import RequestAttributesFilter
+
+if TYPE_CHECKING:
+    from django.test import RequestFactory
 
 
 def make_record(**extra: object) -> logging.LogRecord:

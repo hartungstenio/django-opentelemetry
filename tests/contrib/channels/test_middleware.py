@@ -1,12 +1,17 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from unittest import mock
 
 import pytest
 from asgiref.testing import ApplicationCommunicator
 from opentelemetry import metrics, trace
-from opentelemetry.sdk.metrics._internal.export import InMemoryMetricReader
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from django_opentelemetry.contrib.channels.middleware import OpenTelemetryMiddleware
+
+if TYPE_CHECKING:
+    from opentelemetry.sdk.metrics._internal.export import InMemoryMetricReader
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 tracer = trace.get_tracer(__name__)
 meter = metrics.get_meter(__name__)

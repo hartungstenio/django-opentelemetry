@@ -1,12 +1,14 @@
+from __future__ import annotations
+
 from typing import TYPE_CHECKING
 
 import pytest
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
 from .utils import get_data_point
 
 if TYPE_CHECKING:
     from django.tasks import task
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 else:
     django_tasks = pytest.importorskip("django.tasks")
     task = django_tasks.task
