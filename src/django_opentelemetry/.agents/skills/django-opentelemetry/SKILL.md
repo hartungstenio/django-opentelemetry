@@ -15,8 +15,11 @@ the library.
 
 ## Quick Reference
 
+- Install `django-opentelemetry`, with the `channels` or `tasks` extra when
+  needed; see [Install](#install).
 - Add `"django_opentelemetry"` to `INSTALLED_APPS` and configure the
   OpenTelemetry SDK providers; see [Set up](#set-up).
+- Every setting is optional; see [Settings](#settings).
 - Task, authentication and migration metrics and events are automatic; turn
   them off with `OTEL_TASK_METRICS`, `OTEL_AUTH_METRICS` and
   `OTEL_MIGRATION_METRICS`.
@@ -29,6 +32,18 @@ the library.
   [Trace context in models](#trace-context-in-models).
 - Add `RequestAttributesFilter` to Django's request loggers before exporting
   logs; see [Request logs](#request-logs).
+
+## Install
+
+```console
+pip install django-opentelemetry
+pip install "django-opentelemetry[channels]"   # Django Channels middleware
+pip install "django-opentelemetry[tasks]"      # django-tasks backport, before Django 6.0
+```
+
+Django 5.2 or later is required. Task metrics work with Django's own task
+framework on Django 6.0 and later, and with the `django-tasks` backport
+wherever it is installed.
 
 ## Set up
 
@@ -45,10 +60,29 @@ the library.
    must shut the providers down (or force a flush) before exiting, or the
    telemetry is lost.
 
-Everything is emitted under the `django_opentelemetry` instrumentation scope.
-Names follow the OpenTelemetry semantic conventions where one exists, and
-`error.type` is the dotted path of the exception class (only the name for
-built-in exceptions).
+Everything is emitted under the `django_opentelemetry` instrumentation scope,
+except the Channels middleware, which uses the scope of
+`opentelemetry-instrumentation-asgi`. Names follow the OpenTelemetry semantic
+conventions where one exists, and `error.type` is the dotted path of the
+exception class (only the name for built-in exceptions).
+
+## Settings
+
+All are Django settings, and all are optional:
+
+| Setting | Default | Effect |
+|:--|:--|:--|
+| `OTEL_TASK_METRICS` | `True` | Task metrics and the `django.tasks.task.failed` event. |
+| `OTEL_AUTH_METRICS` | `True` | Authentication metrics and events. |
+| `OTEL_AUTH_EVENT_USER_ATTRIBUTES` | `False` | Adds `user.id` and `client.address` to the authentication events. |
+| `OTEL_MIGRATION_METRICS` | `True` | The `django.migrations` counter and the `django.migration` event. |
+| `OTEL_MODEL_METRICS` | `True` | Model insert, update and delete counters. |
+| `OTEL_MODEL_META` | `True` | Allows `metric_label` in model `Meta`. |
+| `OTEL_EXTRA_MODELS` | `{}` | Maps `"<app label>.<ModelName>"` to a metric label. |
+
+`OTEL_TASK_METRICS`, `OTEL_AUTH_METRICS`, `OTEL_MIGRATION_METRICS`,
+`OTEL_MODEL_METRICS` and `OTEL_MODEL_META` are read once, when the app loads:
+changing them at runtime, or with `override_settings` in tests, has no effect.
 
 ## Automatic metrics and events
 
@@ -121,6 +155,8 @@ class Command(OTelCommandMixin, OTelMigrateMixin, migrate.Command):
     pass
 ```
 
+Faked migrations get no span or duration.
+
 E-mail: subclass the backend in use with `OTelEmailBackendMixin` first and
 point `EMAIL_BACKEND` (or the `BACKEND` of a mailer in `MAILERS`, on Django
 6.1+) to the subclass. This adds a `send_messages` span,
@@ -144,6 +180,21 @@ Use `auto_current_add=True` to record the current span on creation or
 yourself. The value is a `TraceParent` with `trace_id`, `span_id`, `sampled`
 and `span_context`. Filter with `field__trace_id="<32 hex chars>"`.
 
+```python
+from django.db import models
+from django_opentelemetry.fields import TraceParentField
+
+
+class Order(models.Model):
+    created_trace = TraceParentField(auto_current_add=True)
+
+
+Order.objects.filter(created_trace__trace_id="0af7651916cd43dd8448eb211c80319c")
+```
+
+A save outside any span keeps the current value (the empty string on creation,
+or `None` for a nullable field). `QuerySet.update()` does not set it.
+
 The lookup is a prefix `LIKE`: on PostgreSQL index it with `db_index=True`, or
 with `opclasses=["varchar_pattern_ops"]` in a `Meta.indexes` entry. Adding the
 field requires a migration.
@@ -166,12 +217,38 @@ With the `channels` extra, wrap the ASGI application with
 the arguments of `opentelemetry-instrumentation-asgi`'s middleware, traces
 HTTP and WebSocket scopes as that middleware does, and adds `consume <channel>`
 consumer spans, `messaging.client.consumed.messages` and
-`messaging.process.duration` for channel layer messages.
+`messaging.process.duration` for channel layer messages (`channel` scopes, as
+consumed by `runworker`).
+
+```python
+from channels.routing import ChannelNameRouter, ProtocolTypeRouter
+from django.core.asgi import get_asgi_application
+from django_opentelemetry.contrib.channels import OpenTelemetryMiddleware
+
+from thumbnails.consumers import ThumbnailConsumer
+
+application = OpenTelemetryMiddleware(
+    ProtocolTypeRouter(
+        {
+            "http": get_asgi_application(),
+            "channel": ChannelNameRouter({"thumbnails": ThumbnailConsumer.as_asgi()}),
+        }
+    )
+)
+```
+
+Wrap the whole router once; do not also add `OpenTelemetryMiddleware` from
+`opentelemetry-instrumentation-asgi`, or HTTP and WebSocket requests are traced
+twice.
 
 ## Troubleshooting
 
 If nothing is exported, check that the SDK providers are configured in that
 process and, for short-lived processes, flushed before exit. If a setting seems
-ignored, check that it is a Django setting named exactly as above. For the
+ignored, check that it is a Django setting named exactly as above and that it
+is set before the app loads. If no task metrics appear on Django 5.2, install
+the `tasks` extra and use the `django-tasks` backend. If model metrics are
+missing, check that the model has a `metric_label` or an `OTEL_EXTRA_MODELS`
+entry. For the
 complete metric, attribute and event reference, consult the installed
 package's README and source.
