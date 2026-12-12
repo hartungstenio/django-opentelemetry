@@ -24,16 +24,18 @@ Conventions:
 ## 1. Prepare the changelog
 
 1. Start from an up-to-date, clean `main`: `git fetch origin`, check that
-   `git status` is clean, and that the latest run of the `tests` workflow on
-   `main` passed (`gh run list --branch main --workflow tests.yml --limit 1`).
+   `git status` is clean, and that the latest run of the `CI` workflow
+   (`tests.yml`) on `main` passed
+   (`gh run list --branch main --workflow tests.yml --limit 1`).
 2. Read the `[Unreleased]` section of `CHANGELOG.md`. Stop if it is empty.
 3. Propose the version, and wait for the user to confirm it:
-   - From 1.0.0 on: major for breaking changes, minor for additions, patch
-     for fixes only.
-   - Before 1.0.0: minor for breaking changes or additions, patch for fixes
-     only.
-   Entries marked **Breaking**, renamed telemetry, and changed attribute
-   values count as breaking changes.
+   - From 1.0.0 on: major for breaking changes, minor for additions and
+     deprecations, patch for fixes only.
+   - Before 1.0.0: minor for breaking changes, additions and deprecations,
+     patch for fixes only.
+
+   Entries marked **Breaking**, entries under `Removed`, renamed telemetry,
+   and changed attribute values count as breaking changes.
 4. Create the branch `chore/release-<version>` from `origin/main`.
 5. In `CHANGELOG.md`:
    - Add `## [<version>] - <today, YYYY-MM-DD>` right below `## [Unreleased]`,
@@ -44,7 +46,7 @@ Conventions:
      `[<version>]: https://github.com/hartungstenio/django-opentelemetry/compare/v<previous>...v<version>`.
 6. If `src/django_opentelemetry/.agents/skills/django-opentelemetry-upgrade/SKILL.md`
    exists and has an `Unreleased` section, rename it to the version.
-7. Commit with `chore: prepare the changelog for <version>`, push the branch,
+7. Commit with `🔧 prepare the changelog for <version>`, push the branch,
    and open a pull request to `main` with the same title, listing the version
    and the main changes.
 8. Stop and ask the user to merge the pull request. Continue only after they
@@ -58,8 +60,8 @@ Conventions:
    the changelog commit rebased onto `main`, with a different hash from the
    one on the release branch. Check that it is on `origin/main`
    (`git merge-base --is-ancestor <release commit> origin/main`) and that its
-   subject is `chore: prepare the changelog for <version>`.
-2. Wait for the `tests` workflow of the release commit on `main` to pass
+   subject is `🔧 prepare the changelog for <version>`.
+2. Wait for the `CI` workflow of the release commit on `main` to pass
    (`gh run list --commit <release commit> --workflow tests.yml`). Stop and
    report if it fails.
 3. Create an annotated tag on the release commit, never on the release branch,
