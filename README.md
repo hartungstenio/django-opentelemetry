@@ -316,6 +316,22 @@ The record is made when it is logged, with the time and the code location of the
 
 It wraps a logger or another adapter, such as a `logging.LoggerAdapter` that adds an `extra` to every record. Only the `process` method of the adapters it wraps is applied, so a `log` they override is bypassed.
 
+To emit through the OpenTelemetry Logs API instead, without going through `logging` and the handlers of `LOGGING`, use `OTelOnCommitLogger`. It takes the arguments of `opentelemetry.logs.get_logger`, and `using`:
+
+```python
+from opentelemetry import logs
+
+from django_opentelemetry.log import OTelOnCommitLogger
+
+logger = OTelOnCommitLogger(__name__)
+
+with transaction.atomic():
+    order.ship()
+    logger.emit(event_name="order.shipped", severity_number=logs.SeverityNumber.INFO, attributes={"order.id": order.pk})
+```
+
+The record is made when it is emitted, so its timestamp and its context, with the span, are those of the call. A `LogRecord` given whole is emitted as it is. Errors on commit, synchronous code and autocommit behave as with `OnCommitLoggerAdapter`.
+
 ## Django Channels
 
 Install the `channels` extra:

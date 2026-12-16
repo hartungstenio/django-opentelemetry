@@ -9,15 +9,16 @@ import pytest
 from django.db import transaction
 from django.db.transaction import TransactionManagementError
 from django.urls import resolve
-from opentelemetry import trace
+from opentelemetry import logs, trace
 
 from django_opentelemetry._compat import LoggerAdapter, override
-from django_opentelemetry.log import OnCommitLoggerAdapter, RequestAttributesFilter
+from django_opentelemetry.log import OnCommitLoggerAdapter, OTelOnCommitLogger, RequestAttributesFilter
 
 if TYPE_CHECKING:
     from collections.abc import MutableMapping
 
     from django.test import RequestFactory
+    from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
     from pytest_django import DjangoCaptureOnCommitCallbacks
 
@@ -390,3 +391,159 @@ class TestOnCommitLoggerAdapter:
             (record,) = caplog.records
 
         assert record.getMessage() == "Order shipped"
+
+
+@pytest.mark.django_db
+class TestOTelOnCommitLogger:
+    @pytest.fixture
+    def logger(self, log_exporter: InMemoryLogRecordExporter) -> OTelOnCommitLogger:
+        log_exporter.clear()
+        return OTelOnCommitLogger("tests.on_commit")
+
+    def test_emit_emits_once_the_transaction_commits(
+        self,
+        logger: OTelOnCommitLogger,
+        log_exporter: InMemoryLogRecordExporter,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    ) -> None:
+        with django_capture_on_commit_callbacks() as callbacks:
+            logger.emit(
+                event_name="order.shipped", severity_number=logs.SeverityNumber.INFO, attributes={"order.id": 7}
+            )
+            called_at = time.time_ns()
+
+        assert log_exporter.get_finished_logs() == ()
+        for callback in callbacks:
+            callback()
+
+        (log,) = log_exporter.get_finished_logs()
+        record = log.log_record
+        assert record.event_name == "order.shipped"
+        assert record.severity_number is logs.SeverityNumber.INFO
+        assert record.attributes == {"order.id": 7}
+        assert record.timestamp is not None
+        assert record.timestamp <= called_at
+        assert record.observed_timestamp <= called_at
+
+    def test_emit_keeps_the_span_of_the_call(
+        self,
+        logger: OTelOnCommitLogger,
+        log_exporter: InMemoryLogRecordExporter,
+        span_exporter: InMemorySpanExporter,  # noqa: ARG002
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    ) -> None:
+        with django_capture_on_commit_callbacks(execute=True):
+            with trace.get_tracer(__name__).start_as_current_span("ship") as span:
+                logger.emit(event_name="order.shipped")
+            assert log_exporter.get_finished_logs() == ()
+
+        (log,) = log_exporter.get_finished_logs()
+        assert log.log_record.span_id == span.get_span_context().span_id
+        assert log.log_record.trace_id == span.get_span_context().trace_id
+
+    def test_emit_keeps_the_exception(
+        self,
+        logger: OTelOnCommitLogger,
+        log_exporter: InMemoryLogRecordExporter,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    ) -> None:
+        error = ValueError("out of stock")
+        with django_capture_on_commit_callbacks(execute=True):
+            logger.emit(event_name="order.failed", exception=error)
+
+        (log,) = log_exporter.get_finished_logs()
+        assert log.log_record.attributes is not None
+        assert log.log_record.attributes["exception.type"] == "ValueError"
+
+    def test_emit_emits_a_record_given_whole(
+        self,
+        logger: OTelOnCommitLogger,
+        log_exporter: InMemoryLogRecordExporter,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    ) -> None:
+        with django_capture_on_commit_callbacks(execute=True):
+            logger.emit(logs.LogRecord(timestamp=1, event_name="order.shipped"))
+
+        (log,) = log_exporter.get_finished_logs()
+        assert log.log_record.timestamp == 1
+        assert log.log_record.event_name == "order.shipped"
+
+    def test_emit_emits_nothing_when_the_transaction_rolls_back(
+        self,
+        logger: OTelOnCommitLogger,
+        log_exporter: InMemoryLogRecordExporter,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    ) -> None:
+        with django_capture_on_commit_callbacks(execute=True), transaction.atomic():
+            logger.emit(event_name="order.shipped")
+            transaction.set_rollback(True)
+
+        assert log_exporter.get_finished_logs() == ()
+
+    def test_emit_skips_a_disabled_logger(
+        self, django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks
+    ) -> None:
+        logger = OTelOnCommitLogger("tests.on_commit", logger_provider=logs.NoOpLoggerProvider())
+        with django_capture_on_commit_callbacks() as callbacks:
+            logger.emit(event_name="order.shipped")
+
+        assert not logger.enabled()
+        assert callbacks == []
+
+    @pytest.mark.django_db(databases=["default", "other"])
+    def test_emit_waits_for_the_transaction_of_the_database_using(
+        self,
+        log_exporter: InMemoryLogRecordExporter,
+        django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    ) -> None:
+        log_exporter.clear()
+        logger = OTelOnCommitLogger("tests.on_commit", using="other")
+        with (
+            django_capture_on_commit_callbacks() as default_callbacks,
+            django_capture_on_commit_callbacks(using="other", execute=True),
+        ):
+            logger.emit(event_name="order.shipped")
+            assert log_exporter.get_finished_logs() == ()
+
+        assert default_callbacks == []
+        assert len(log_exporter.get_finished_logs()) == 1
+
+    @pytest.mark.django_db(transaction=True)
+    def test_emit_emits_right_away_outside_a_transaction(
+        self, logger: OTelOnCommitLogger, log_exporter: InMemoryLogRecordExporter
+    ) -> None:
+        logger.emit(event_name="order.shipped")
+
+        assert len(log_exporter.get_finished_logs()) == 1
+
+    @pytest.mark.django_db(transaction=True)
+    def test_emit_does_not_stop_the_other_callbacks_when_emitting_fails(
+        self, logger: OTelOnCommitLogger, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        class FailingLogger(logs.NoOpLogger):
+            @override
+            def emit(self, *args: Any, **kwargs: Any) -> None:
+                raise RuntimeError
+
+            @override
+            def enabled(self, **kwargs: Any) -> bool:
+                return True
+
+        logger.logger = FailingLogger("tests.on_commit")
+        called: list[bool] = []
+        with caplog.at_level(logging.ERROR, logger="django.db.backends.base"), transaction.atomic():
+            logger.emit(event_name="order.shipped")
+            transaction.on_commit(lambda: called.append(True))
+
+        assert called == [True]
+        assert "OTelOnCommitLogger.emit" in caplog.text
+
+    @pytest.mark.django_db(transaction=True)
+    def test_emit_raises_when_autocommit_is_off(self, logger: OTelOnCommitLogger) -> None:
+        transaction.set_autocommit(False)
+        try:
+            with pytest.raises(TransactionManagementError):
+                logger.emit(event_name="order.shipped")
+        finally:
+            transaction.rollback()
+            transaction.set_autocommit(True)

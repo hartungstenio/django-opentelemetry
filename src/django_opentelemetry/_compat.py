@@ -8,6 +8,11 @@ if sys.version_info >= (3, 12):
 else:
     from typing_extensions import override
 
+if sys.version_info >= (3, 11):
+    from typing import Never
+else:
+    from typing_extensions import Never
+
 if TYPE_CHECKING or sys.version_info >= (3, 11):
     from logging import LoggerAdapter
 else:
@@ -22,5 +27,6 @@ else:
 
 __all__ = [
     "LoggerAdapter",
+    "Never",
     "override",
 ]
