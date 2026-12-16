@@ -9,6 +9,8 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
 ### Added
 
 - `django_opentelemetry.log.OnCommitLoggerAdapter`, a logger adapter that logs only once the current transaction of the default database, or of the one given as `using`, commits and drops the record on a rollback. The record keeps the time and the code location of the call, and is handled in its context, so it belongs to the span current when it was logged.
@@ -61,6 +63,7 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 - **Breaking:** the attributes of the task metrics are now `messaging.system.name` (`django_tasks`), `messaging.destination.name` (the queue), `messaging.operation.name`, `django.tasks.backend` and `django.tasks.task.name`, in place of `backend` and `queue_name`.
 - The `channels` extra now declares `asgiref`, which the Channels middleware imports directly.
 
-[Unreleased]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.0.3...v0.1.0
