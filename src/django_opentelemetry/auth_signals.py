@@ -32,21 +32,17 @@ logouts: metrics.Counter = meter.create_counter(
 )
 
 
-def _emit(
-    event_name: str,
-    attributes: Mapping[str, str],
-    severity: logs.SeverityNumber,
-    request: HttpRequest | None,
-    user: object = None,
-) -> None:
-    """Emit ``event_name``, with the user and the client only when the settings allow it."""
+def _event_attributes(
+    attributes: Mapping[str, str], request: HttpRequest | None, user: object = None
+) -> dict[str, str]:
+    """Return the attributes of an event, with the user and the client only when the settings allow it."""
     event_attributes = dict(attributes)
     if features.should_add_auth_event_user_attributes():
         if (user_id := getattr(user, "pk", None)) is not None:
             event_attributes["user.id"] = str(user_id)
         if request is not None and (address := request.META.get("REMOTE_ADDR")):
             event_attributes[CLIENT_ADDRESS] = address
-    logger.emit(event_name=event_name, severity_number=severity, attributes=event_attributes)
+    return event_attributes
 
 
 @receiver(user_logged_in)
@@ -56,7 +52,12 @@ def on_user_logged_in(*, request: HttpRequest | None, user: object, **_kwargs: M
     if backend := getattr(user, "backend", None):
         attributes["django.auth.backend"] = backend
     logins.add(1, attributes)
-    _emit("django.auth.login", attributes, logs.SeverityNumber.INFO, request, user)
+    logger.emit(
+        event_name="django.auth.login",
+        severity_number=logs.SeverityNumber.INFO,
+        body="User logged in",
+        attributes=_event_attributes(attributes, request, user),
+    )
 
 
 @receiver(user_login_failed)
@@ -64,7 +65,12 @@ def on_user_login_failed(*, request: HttpRequest | None = None, **_kwargs: Mappi
     """Count the failed login and emit its event. The credentials are never recorded."""
     attributes = {"django.auth.login.result": "failure"}
     logins.add(1, attributes)
-    _emit("django.auth.login", attributes, logs.SeverityNumber.WARN, request)
+    logger.emit(
+        event_name="django.auth.login",
+        severity_number=logs.SeverityNumber.WARN,
+        body="Login failed",
+        attributes=_event_attributes(attributes, request),
+    )
 
 
 @receiver(user_logged_out)
@@ -80,4 +86,9 @@ def on_user_logged_out(*, request: HttpRequest | None, user: object, **_kwargs: 
         attributes["django.auth.backend"] = backend
     logouts.add(1, attributes)
     if user is not None:
-        _emit("django.auth.logout", attributes, logs.SeverityNumber.INFO, request, user)
+        logger.emit(
+            event_name="django.auth.logout",
+            severity_number=logs.SeverityNumber.INFO,
+            body="User logged out",
+            attributes=_event_attributes(attributes, request, user),
+        )

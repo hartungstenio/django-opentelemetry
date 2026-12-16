@@ -43,7 +43,7 @@ With `django_opentelemetry` in `INSTALLED_APPS`, the tasks of Django's task fram
 
 Every metric has the attributes `messaging.system.name` (`django_tasks`), `messaging.destination.name` (the queue), `messaging.operation.name`, `django.tasks.backend` (the alias of the backend) and `django.tasks.task.name` (the dotted path of the task function).
 
-When a task fails, the `django.tasks.task.failed` event is emitted, as an OpenTelemetry log record with severity `ERROR`, in the context of the span that is current when the task finishes. It has the attributes of the metrics, plus `error.type`, `messaging.message.id` (the id of the task result) and, when the backend recorded the exception, `exception.type` and `exception.stacktrace`.
+When a task fails, the `django.tasks.task.failed` event is emitted, as an OpenTelemetry log record with severity `ERROR`, in the context of the span that is current when the task finishes, with the body `Task <task path> failed`. It has the attributes of the metrics, plus `error.type`, `messaging.message.id` (the id of the task result) and, when the backend recorded the exception, `exception.type` and `exception.stacktrace`.
 
 Set `OTEL_TASK_METRICS = False` to turn the task metrics and the event off.
 
@@ -58,9 +58,9 @@ With `django_opentelemetry` in `INSTALLED_APPS`, the logins and logouts announce
 
 Only what goes through `django.contrib.auth.authenticate()`, `login()` and `logout()` is counted. Authentication that does not use them, as most token authentication of API frameworks, is not.
 
-Each login, successful or not, also emits the `django.auth.login` event, as an OpenTelemetry log record in the context of the current span. It has the attributes of the `django.auth.logins` counter, with severity `INFO` for successful logins and `WARN` for failed ones.
+Each login, successful or not, also emits the `django.auth.login` event, as an OpenTelemetry log record in the context of the current span. It has the attributes of the `django.auth.logins` counter, with severity `INFO` and the body `User logged in` for successful logins, and `WARN` and `Login failed` for failed ones.
 
-Each logout of a logged in user emits the `django.auth.logout` event, with the attributes of the `django.auth.logouts` counter and severity `INFO`. Sessions that expire or are deleted without a call to `logout()` emit nothing.
+Each logout of a logged in user emits the `django.auth.logout` event, with the attributes of the `django.auth.logouts` counter, severity `INFO` and the body `User logged out`. Sessions that expire or are deleted without a call to `logout()` emit nothing.
 
 The id of the user and the address of the client are personal data, so they are only added to the events with `OTEL_AUTH_EVENT_USER_ATTRIBUTES = True`: `user.id`, the primary key of the user, on successful logins and on logouts, and `client.address`, the `REMOTE_ADDR` of the request, when there is one. Behind a proxy, `REMOTE_ADDR` is the address of the proxy.
 
@@ -76,7 +76,7 @@ With `django_opentelemetry` in `INSTALLED_APPS`, the migrations executed by `mig
 |---|---|---|
 | `django.migrations` | Counter | Migrations executed. `django.migration.operation` is `apply` or `unapply`, `django.migration.app` is the label of the application the migration belongs to and `django.db.alias` is the alias of the database. |
 
-Each migration executed also emits the `django.migration` event, as an OpenTelemetry log record with severity `INFO`. It has the attributes of the counter, plus `django.migration.name`, such as `0002_order_status`. The events are emitted when `migrate` finishes, in the context of the span that is current then.
+Each migration executed also emits the `django.migration` event, as an OpenTelemetry log record with severity `INFO` and the body `Applied migration <app>.<name>` (or `Unapplied migration …`). It has the attributes of the counter, plus `django.migration.name`, such as `0002_order_status`. The events are emitted when `migrate` finishes, in the context of the span that is current then.
 
 `post_migrate` does not say which migrations were faked, so migrations applied or unapplied with `--fake` are counted and emit events too. Django only sends `post_migrate` to applications with a models module, so the migrations of an application without one are neither counted nor emit events.
 
@@ -196,7 +196,7 @@ Every metric has `django.mail.backend`, the dotted path of the backend, and, for
 
 A backend that fails silently returns how many messages it sent: the remaining ones are counted as failures, without `error.type`. When the backend raises an exception, there is no way to know how many messages it sent before it, so all the messages of the call are counted as failures.
 
-When messages fail, the `django.mail.send.failed` event is emitted, as an OpenTelemetry log record with severity `ERROR`, in the context of the `send_messages` span. It has the attributes of the metrics, `django.mail.message.count`, the number of messages in the call, and `django.mail.message.failed.count`, the number of messages that failed. The message of the exception is left out, as the exceptions of `smtplib` have the addresses in it.
+When messages fail, the `django.mail.send.failed` event is emitted, as an OpenTelemetry log record with severity `ERROR`, in the context of the `send_messages` span, with the body `Failed to send <failed> of <total> e-mail messages`. It has the attributes of the metrics, `django.mail.message.count`, the number of messages in the call, and `django.mail.message.failed.count`, the number of messages that failed. The message of the exception is left out, as the exceptions of `smtplib` have the addresses in it.
 
 Addresses, subjects and bodies are never recorded.
 

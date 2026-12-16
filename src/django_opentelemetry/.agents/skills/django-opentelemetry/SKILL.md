@@ -103,6 +103,9 @@ With the app installed, these are collected from Django signals:
   applications with a models module. Faked migrations are counted too. Off
   with `OTEL_MIGRATION_METRICS = False`.
 
+Every event also has a short human-readable body, such as `User logged in`;
+filter and group by the event name and attributes, not by the body.
+
 The user id and client address are personal data and are only added to the
 authentication events with `OTEL_AUTH_EVENT_USER_ATTRIBUTES = True`; enable it
 only when the user asks for it. Credentials, e-mail addresses, subjects and

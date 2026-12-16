@@ -169,6 +169,7 @@ def test_backend_error_emits_event(
     record = log.log_record
     assert record.event_name == "django.mail.send.failed"
     assert record.severity_number is SeverityNumber.ERROR
+    assert record.body == "Failed to send 2 of 2 e-mail messages"
     assert record.attributes == {
         "django.mail.backend": "tests.test_mail.FailingBackend",
         "error.type": "ConnectionRefusedError",
@@ -187,6 +188,7 @@ def test_messages_failed_silently_emit_event(log_exporter: InMemoryLogRecordExpo
 
     (log,) = log_exporter.get_finished_logs()
     assert log.log_record.event_name == "django.mail.send.failed"
+    assert log.log_record.body == "Failed to send 1 of 3 e-mail messages"
     assert log.log_record.attributes == {
         "django.mail.backend": "tests.test_mail.PartialBackend",
         "django.mail.message.count": 3,

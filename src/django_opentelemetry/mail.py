@@ -44,6 +44,7 @@ def _emit_send_failed(attributes: Mapping[str, AttributeValue], total: int, fail
     logger.emit(
         event_name="django.mail.send.failed",
         severity_number=logs.SeverityNumber.ERROR,
+        body=f"Failed to send {failed} of {total} e-mail messages",
         attributes={**attributes, "django.mail.message.count": total, "django.mail.message.failed.count": failed},
     )
 
