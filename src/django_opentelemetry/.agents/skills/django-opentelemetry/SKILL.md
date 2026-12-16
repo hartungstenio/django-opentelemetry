@@ -23,8 +23,8 @@ the library.
 - Task, authentication and migration metrics and events are automatic; turn
   them off with `OTEL_TASK_METRICS`, `OTEL_AUTH_METRICS` and
   `OTEL_MIGRATION_METRICS`.
-- Model metrics are opt-in per model, with `Meta.metric_label` or
-  `OTEL_EXTRA_MODELS`; see [Model metrics](#model-metrics).
+- Model metrics are opt-in per model, registered in an app's `otel_metrics.py`
+  like the admin; see [Model metrics](#model-metrics).
 - Trace management commands with `OTelCommandMixin`, migrations with
   `OTelMigrateMixin` and e-mail with `OTelEmailBackendMixin`; see
   [Opt-in instrumentation](#opt-in-instrumentation).
@@ -79,12 +79,11 @@ All are Django settings, and all are optional:
 | `OTEL_AUTH_EVENT_USER_ATTRIBUTES` | `False` | Adds `user.id` and `client.address` to the authentication events. |
 | `OTEL_MIGRATION_METRICS` | `True` | The `django.migrations` counter and the `django.migration` event. |
 | `OTEL_MODEL_METRICS` | `True` | Model insert, update and delete counters. |
-| `OTEL_MODEL_META` | `True` | Allows `metric_label` in model `Meta`. |
-| `OTEL_EXTRA_MODELS` | `{}` | Maps `"<app label>.<ModelName>"` to a metric label. |
+| `OTEL_MODEL_METRICS_MODULE` | `"otel_metrics"` | Module imported from every app to register models; `None` imports none. |
 
 `OTEL_TASK_METRICS`, `OTEL_AUTH_METRICS`, `OTEL_MIGRATION_METRICS`,
-`OTEL_MODEL_METRICS` and `OTEL_MODEL_META` are read once, when the app loads:
-changing them at runtime, or with `override_settings` in tests, has no effect.
+`OTEL_MODEL_METRICS` and `OTEL_MODEL_METRICS_MODULE` are read once, when the
+app loads: changing them at runtime, or with `override_settings` in tests, has no effect.
 
 ## Automatic metrics and events
 
@@ -114,20 +113,37 @@ bodies are never recorded.
 ## Model metrics
 
 `django.model.inserts`, `django.model.updates` and `django.model.deletes`
-count saves and deletes, with a `model` attribute, only for models that have a
-label. Give a model a label in its `Meta`:
+count saves and deletes, with a `model` attribute, only for registered models.
+Receivers are connected to `post_save` and `post_delete` only for those
+models, so the others keep Django's fast delete. Prefer registering in a
+`otel_metrics.py` module of the app, imported when the app loads, as in the admin:
 
 ```python
-class Order(models.Model):
-    class Meta:
-        metric_label = "order"
+from django_opentelemetry import model_metrics
+
+from .models import Order, Product
+
+
+@model_metrics.register(Order)
+class OrderMetrics(model_metrics.ModelMetrics[Order]):
+    label = "order"  # defaults to the lowercase model label, "shop.order"
+    count_deletes = False  # also count_inserts and count_updates
+
+    def get_attributes(self, instance: Order) -> dict[str, str]:
+        return {**super().get_attributes(instance), "order.channel": instance.channel}
+
+
+model_metrics.site.register(Product, label="product", count_updates=False)
 ```
 
-For models the project does not own, map their label to a metric label in
-settings: `OTEL_EXTRA_MODELS = {"auth.User": "user"}`. Set
-`OTEL_MODEL_META = False` to stop the app from adding `metric_label` to the
-allowed `Meta` options, and `OTEL_MODEL_METRICS = False` to turn the model
-metrics off. These counters come from `post_save` and `post_delete`, so
+Turn off the operations the user does not need, especially deletes of models
+deleted in bulk, as a `post_delete` receiver disables fast deletes. Keep the
+values of added attributes few. `site.unregister(Model)` stops counting a
+model; registering one twice raises `AlreadyRegisteredError`.
+
+Register models of other applications, such as `auth.User`, the same way,
+from a `otel_metrics.py` module of one of the project's applications. Set
+`OTEL_MODEL_METRICS = False` to turn the model metrics off.
 `bulk_create()`, `QuerySet.update()` and raw SQL are not counted.
 
 ## Opt-in instrumentation
@@ -289,7 +305,8 @@ process and, for short-lived processes, flushed before exit. If a setting seems
 ignored, check that it is a Django setting named exactly as above and that it
 is set before the app loads. If no task metrics appear on Django 5.2, install
 the `tasks` extra and use the `django-tasks` backend. If model metrics are
-missing, check that the model has a `metric_label` or an `OTEL_EXTRA_MODELS`
-entry. For the
+missing, check that the model is registered in a `otel_metrics.py` module of an
+installed application, or in the module named by `OTEL_MODEL_METRICS_MODULE`.
+For the
 complete metric, attribute and event reference, consult the installed
 package's README and source.

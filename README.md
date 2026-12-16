@@ -109,7 +109,7 @@ If another application in `INSTALLED_APPS` also overrides `migrate`, Django uses
 
 ## Model metrics
 
-With `django_opentelemetry` in `INSTALLED_APPS`, the inserts, updates and deletes of the models you choose are counted, from the `post_save` and `post_delete` signals:
+With `django_opentelemetry` in `INSTALLED_APPS`, the inserts, updates and deletes of the models you register are counted, from the `post_save` and `post_delete` signals:
 
 | Metric | Type | Description |
 |---|---|---|
@@ -117,28 +117,46 @@ With `django_opentelemetry` in `INSTALLED_APPS`, the inserts, updates and delete
 | `django.model.updates` | Counter | Instances updated. |
 | `django.model.deletes` | Counter | Instances deleted. |
 
-Every metric has the attribute `model`, the label you gave the model. Models without a label are not counted. Give one in the `Meta` of the model:
+Every metric has the attribute `model`. Models that are not registered are not counted, and no receiver is connected to their signals, so Django can still [fast delete](https://docs.djangoproject.com/en/stable/ref/models/querysets/#delete) them.
+
+Register models in a `otel_metrics.py` module of their application, as you register them in the admin in `admin.py`. It is imported when the app loads:
 
 ```python
-from django.db import models
+# shop/otel_metrics.py
+from django_opentelemetry import model_metrics
+
+from .models import Customer, Order, Product
 
 
-class Order(models.Model):
-    class Meta:
-        metric_label = "order"
+@model_metrics.register(Order)
+class OrderMetrics(model_metrics.ModelMetrics[Order]):
+    label = "order"
+    count_deletes = False  # post_delete is not connected for Order
+
+    def get_attributes(self, instance: Order) -> dict[str, str]:
+        return {**super().get_attributes(instance), "order.channel": instance.channel}
+
+
+model_metrics.site.register(Product, label="product")
+model_metrics.site.register(Customer)  # model="shop.customer"
 ```
 
-Or, for models you do not own, map their label (`<app label>.<model name>`) to a metric label in `OTEL_EXTRA_MODELS`:
+`ModelMetrics` options, also accepted as keyword arguments of `site.register()`:
 
-```python
-OTEL_EXTRA_MODELS = {
-    "auth.User": "user",
-}
-```
+| Option | Default | Description |
+|---|---|---|
+| `label` | the lowercase label of the model, such as `shop.order` | Value of the `model` attribute. |
+| `count_inserts` | `True` | Count `django.model.inserts`. |
+| `count_updates` | `True` | Count `django.model.updates`. `post_save` is not connected when inserts and updates are both off. |
+| `count_deletes` | `True` | Count `django.model.deletes`. `post_delete` is not connected when it is off. |
 
-`bulk_create()`, `QuerySet.update()` and raw SQL do not send the signals, so they are not counted. `QuerySet.delete()` is counted, as Django sends `post_delete` for each instance it deletes.
+Override `get_attributes(instance)` to add attributes, and keep their values few, as each combination is a separate time series. A model registered twice raises `AlreadyRegisteredError`; `site.unregister(Model)` stops counting it. Set `OTEL_MODEL_METRICS_MODULE` to look for another module name instead of `otel_metrics`, or to `None` to not look for any.
 
-Set `OTEL_MODEL_METRICS = False` to turn the model metrics off. `metric_label` is added to the options Django accepts in `Meta`; set `OTEL_MODEL_META = False` to not add it, and use `OTEL_EXTRA_MODELS` instead.
+Models of other applications, such as `auth.User`, are registered the same way, from a `otel_metrics.py` module of one of your applications.
+
+`bulk_create()`, `QuerySet.update()` and raw SQL do not send the signals, so they are not counted. `QuerySet.delete()` of a model that counts deletes is counted, as Django sends `post_delete` for each instance it deletes.
+
+Set `OTEL_MODEL_METRICS = False` to turn the model metrics off. `OTEL_MODEL_METRICS` and `OTEL_MODEL_METRICS_MODULE` are read when the app loads.
 
 ## Management commands
 

@@ -5,14 +5,6 @@ from __future__ import annotations
 from django.conf import settings
 
 
-def should_use_model_meta() -> bool:
-    """Return if model meta should be used to setup metrics.
-
-    Defaults to True.
-    """
-    return getattr(settings, "OTEL_MODEL_META", True)
-
-
 def should_collect_model_metrics() -> bool:
     """Return if model metrics should be collected.
 
@@ -21,9 +13,12 @@ def should_collect_model_metrics() -> bool:
     return getattr(settings, "OTEL_MODEL_METRICS", True)
 
 
-def extra_models() -> dict[str, str]:
-    """Return any configured extra models, with it's label."""
-    return getattr(settings, "OTEL_EXTRA_MODELS", {})
+def model_metrics_module() -> str | None:
+    """Return the name of the module autodiscovered in each app to register models for metrics.
+
+    Defaults to ``"otel_metrics"``. ``None`` turns autodiscovery off.
+    """
+    return getattr(settings, "OTEL_MODEL_METRICS_MODULE", "otel_metrics")
 
 
 def should_collect_task_metrics() -> bool:

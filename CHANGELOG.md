@@ -12,10 +12,17 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 ### Added
 
 - WebSocket metrics in the Channels middleware: `websocket.server.connections`, with the handshakes the application accepted or rejected in `websocket.handshake.outcome`, `websocket.server.active_connections`, with the accepted connections that are open, and `websocket.server.connection.duration`, with how long they lasted.
+- `django_opentelemetry.model_metrics`, to register the models whose inserts, updates and deletes are counted, as models are registered in the admin: `register()` decorates a `ModelMetrics` subclass, generic in the model, and `site.register()` takes its options as keyword arguments. `label` sets the `model` attribute, `count_inserts`, `count_updates` and `count_deletes` turn each counter on or off, and `get_attributes()` adds attributes. A `otel_metrics.py` module of every installed application is imported when the app loads; set `OTEL_MODEL_METRICS_MODULE` to import another module, or to `None` to import none.
 
 ### Changed
 
 - The `django.auth.login`, `django.auth.logout`, `django.migration`, `django.mail.send.failed` and `django.tasks.task.failed` events now have a human-readable body, such as `User logged in` or `Applied migration sessions.0001_initial`, for backends that show only the body of log records.
+- The `post_save` and `post_delete` receivers of the model metrics are connected only to the registered models, instead of to every model, so Django can fast delete the others again.
+
+### Removed
+
+- **Breaking:** `django_opentelemetry.model_signals` and its `on_model_insert_or_update` and `on_model_delete` receivers. Code that disconnected them to keep fast deletes can drop the `disconnect` calls, or register the model with `count_deletes=False`.
+- **Breaking:** the `metric_label` option of model `Meta`, and the `OTEL_MODEL_META` and `OTEL_EXTRA_MODELS` settings. Register the models in a `otel_metrics.py` module instead, with `site.register(Model, label="...")`. A `Meta` that still sets `metric_label` makes Django raise `TypeError` when the models load.
 
 ## [0.3.0] - 2026-12-16
 
