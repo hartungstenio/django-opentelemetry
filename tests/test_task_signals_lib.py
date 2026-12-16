@@ -96,6 +96,7 @@ def test_task_failure_event(log_exporter: InMemoryLogRecordExporter) -> None:
     record = log.log_record
     assert record.event_name == "django.tasks.task.failed"
     assert record.severity_number is SeverityNumber.ERROR
+    assert record.body == f"Task {__name__}.failing_task failed"
     assert record.attributes is not None
     event_attributes = dict(record.attributes)
     stacktrace = event_attributes.pop("exception.stacktrace")

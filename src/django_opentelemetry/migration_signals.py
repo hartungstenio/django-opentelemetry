@@ -48,5 +48,6 @@ def on_post_migrate(
             logger.emit(
                 event_name="django.migration",
                 severity_number=logs.SeverityNumber.INFO,
+                body=f"{'Unapplied' if backwards else 'Applied'} migration {sender.label}.{migration.name}",
                 attributes={**attributes, "django.migration.name": migration.name},
             )

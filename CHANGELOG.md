@@ -9,6 +9,10 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 ## [Unreleased]
 
+### Changed
+
+- The `django.auth.login`, `django.auth.logout`, `django.migration`, `django.mail.send.failed` and `django.tasks.task.failed` events now have a human-readable body, such as `User logged in` or `Applied migration sessions.0001_initial`, for backends that show only the body of log records.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

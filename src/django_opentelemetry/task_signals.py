@@ -118,6 +118,7 @@ if django_native_signals or django_tasks_signals:
         logger.emit(
             event_name="django.tasks.task.failed",
             severity_number=logs.SeverityNumber.ERROR,
+            body=f"Task {task_result.task.module_path} failed",
             attributes=event_attributes,
         )
 

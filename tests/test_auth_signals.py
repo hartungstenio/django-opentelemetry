@@ -78,6 +78,7 @@ def test_login_event(log_exporter: InMemoryLogRecordExporter, request_: HttpRequ
 
     record = _event(log_exporter).log_record
     assert record.severity_number is SeverityNumber.INFO
+    assert record.body == "User logged in"
     assert record.attributes == {
         "django.auth.login.result": "success",
         "django.auth.backend": "django.contrib.auth.backends.ModelBackend",
@@ -91,6 +92,7 @@ def test_failed_login_event(log_exporter: InMemoryLogRecordExporter, request_: H
 
     record = _event(log_exporter).log_record
     assert record.severity_number is SeverityNumber.WARN
+    assert record.body == "Login failed"
     assert record.attributes == {"django.auth.login.result": "failure"}
 
 
@@ -141,6 +143,7 @@ def test_logout_event(log_exporter: InMemoryLogRecordExporter, request_: HttpReq
 
     record = _event(log_exporter, "django.auth.logout").log_record
     assert record.severity_number is SeverityNumber.INFO
+    assert record.body == "User logged out"
     assert record.attributes == {"django.auth.backend": "django.contrib.auth.backends.ModelBackend"}
 
 

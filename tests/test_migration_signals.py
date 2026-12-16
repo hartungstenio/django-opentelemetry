@@ -55,6 +55,7 @@ def test_migration_events(log_exporter: InMemoryLogRecordExporter) -> None:
     record = log.log_record
     assert record.event_name == "django.migration"
     assert record.severity_number is SeverityNumber.INFO
+    assert record.body == "Applied migration sessions.0001_initial"
     assert record.attributes == {
         "django.migration.app": "sessions",
         "django.migration.name": "0001_initial",
@@ -69,8 +70,10 @@ def test_unapplied_migration_events(log_exporter: InMemoryLogRecordExporter) -> 
     call_command("migrate", "sessions", "zero", verbosity=0)
     call_command("migrate", "sessions", verbosity=0)
 
-    operations = [log.log_record.attributes["django.migration.operation"] for log in log_exporter.get_finished_logs()]
+    logs = log_exporter.get_finished_logs()
+    operations = [log.log_record.attributes["django.migration.operation"] for log in logs]
     assert operations == ["unapply", "apply"]
+    assert logs[0].log_record.body == "Unapplied migration sessions.0001_initial"
 
 
 def test_flush_emits_no_event(log_exporter: InMemoryLogRecordExporter) -> None:
