@@ -229,6 +229,16 @@ logger = OnCommitLoggerAdapter(logging.getLogger(__name__))
 logger.info("Order shipped", extra={"event.name": "order.shipped", "order.id": order.pk})
 ```
 
+To emit events through the OpenTelemetry Logs API instead of `logging`, use
+`django_opentelemetry.log.OTelOnCommitLogger`, which takes the arguments of
+`opentelemetry.logs.get_logger` plus `using=`, and defers `emit` the same way,
+keeping the timestamp and span context of the call:
+
+```python
+logger = OTelOnCommitLogger(__name__)
+logger.emit(event_name="order.shipped", severity_number=logs.SeverityNumber.INFO, attributes={"order.id": order.pk})
+```
+
 ## Django Channels
 
 With the `channels` extra, wrap the ASGI application with

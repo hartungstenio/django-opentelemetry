@@ -12,6 +12,7 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 ### Added
 
 - `django_opentelemetry.log.OnCommitLoggerAdapter`, a logger adapter that logs only once the current transaction of the default database, or of the one given as `using`, commits and drops the record on a rollback. The record keeps the time and the code location of the call, and is handled in its context, so it belongs to the span current when it was logged.
+- `django_opentelemetry.log.OTelOnCommitLogger`, an OpenTelemetry logger that, in the same way, emits only once the current transaction commits, with the timestamp and the context of the call. It takes the arguments of `opentelemetry.logs.get_logger`, and `using`.
 
 ## [0.2.0] - 2026-12-10
 
