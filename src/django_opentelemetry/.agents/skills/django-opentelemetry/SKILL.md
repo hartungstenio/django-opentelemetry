@@ -32,6 +32,8 @@ the library.
   [Trace context in models](#trace-context-in-models).
 - Add `RequestAttributesFilter` to Django's request loggers before exporting
   logs; see [Request logs](#request-logs).
+- Log events of work done in a transaction through `OnCommitLoggerAdapter`;
+  see [Logging on commit](#logging-on-commit).
 
 ## Install
 
@@ -209,6 +211,23 @@ It replaces the `request` object with `http.request.method`, `url.path`,
 `django.security.DisallowedHost` need their own entry when the filter is on
 loggers. On a logger, the filter also hides the request from
 `AdminEmailHandler`; prefer the handler on Python 3.12+.
+
+## Logging on commit
+
+Wrap a logger in `django_opentelemetry.log.OnCommitLoggerAdapter` to log
+records about work done in a transaction only when the transaction of the
+default database (or of the one passed as `using=`) commits; a rollback drops
+them, and outside a transaction they are logged right away. Records keep the
+time, code location and span context of the call. Call it from synchronous code
+only; with autocommit turned off and no atomic block it raises
+`TransactionManagementError`. It wraps a logger or another adapter, such as a
+`logging.LoggerAdapter` that adds an `extra`; only the `process` of the wrapped
+adapters runs, so a custom `log` on them is bypassed.
+
+```python
+logger = OnCommitLoggerAdapter(logging.getLogger(__name__))
+logger.info("Order shipped", extra={"event.name": "order.shipped", "order.id": order.pk})
+```
 
 ## Django Channels
 
