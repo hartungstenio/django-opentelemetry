@@ -12,8 +12,9 @@ without the optional extras.
 ## Project structure
 
 - Application code lives in `src/django_opentelemetry/`, one module per instrumented part
-  of Django: signal receivers registered by `apps.py` (`model_signals.py`,
-  `task_signals.py`, `auth_signals.py`, `migration_signals.py`), opt-in mixins
+  of Django: signal receivers registered by `apps.py` (`task_signals.py`,
+  `auth_signals.py`, `migration_signals.py`), the model metrics registry, which connects
+  receivers only to the registered models (`model_metrics.py`), opt-in mixins
   (`commands.py`, `mail.py`), the `TraceParentField` model field (`fields.py`), and the
   `RequestAttributesFilter` logging filter, `OnCommitLoggerAdapter` and `OTelOnCommitLogger`
   (`log.py`).

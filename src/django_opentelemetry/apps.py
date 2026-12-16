@@ -3,14 +3,11 @@
 from __future__ import annotations
 
 from django.apps import AppConfig
-from django.db.models import options
+from django.utils.module_loading import autodiscover_modules
 from django.utils.translation import gettext_lazy as _
 
 from . import features
 from ._compat import override
-
-if features.should_use_model_meta() and "metric_label" not in options.DEFAULT_NAMES:
-    options.DEFAULT_NAMES = (*options.DEFAULT_NAMES, "metric_label")
 
 
 class OpenTelemetryConfig(AppConfig):
@@ -24,7 +21,10 @@ class OpenTelemetryConfig(AppConfig):
     def ready(self) -> None:
         """Register signals."""
         if features.should_collect_model_metrics():
-            from . import model_signals  # noqa: F401, PLC0415
+            from .model_metrics import site  # noqa: PLC0415
+
+            if module_name := features.model_metrics_module():
+                autodiscover_modules(module_name, register_to=site)
 
         if features.should_collect_task_metrics():
             from . import task_signals  # noqa: F401, PLC0415
