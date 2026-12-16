@@ -15,7 +15,7 @@ without the optional extras.
   of Django: signal receivers registered by `apps.py` (`model_signals.py`,
   `task_signals.py`, `auth_signals.py`, `migration_signals.py`), opt-in mixins
   (`commands.py`, `mail.py`), the `TraceParentField` model field (`fields.py`) and the
-  `RequestAttributesFilter` logging filter (`log.py`).
+  `RequestAttributesFilter` logging filter and `OnCommitLoggerAdapter` (`log.py`).
 - `features.py` holds the accessors of the `OTEL_*` settings, `_errors.py` the
   `error.type` values, and `_compat.py` the imports that depend on the Python version.
 - Integrations with optional third-party packages are installed through extras:

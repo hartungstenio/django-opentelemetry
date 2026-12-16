@@ -18,6 +18,7 @@ Following the [Library Skills](https://library-skills.io/) project, the installe
 - [E-mail](#e-mail)
 - [Trace context in models](#trace-context-in-models)
 - [Request logs](#request-logs)
+- [Logging on commit](#logging-on-commit)
 - [Django Channels](#django-channels)
 - [License](#license)
 
@@ -292,6 +293,28 @@ LOGGING = {
 A filter on a logger only sees what is logged to that very logger, not to its children, so `django.security.DisallowedHost` and the like need their own entry, or the filter on the handler instead.
 
 On a logger, the filter changes the record for every handler that follows, so a handler that needs the request, as `AdminEmailHandler` does, no longer finds it. Added to a single handler with `addFilter`, it changes the record only for that handler, on Python 3.12 and later.
+
+## Logging on commit
+
+A record logged inside a transaction tells something happened even when the transaction later rolls back, or runs again on a retry. `OnCommitLoggerAdapter` holds the record until the transaction of the default database commits, or of the one given as `using`, and drops it on a rollback:
+
+```python
+import logging
+
+from django.db import transaction
+
+from django_opentelemetry.log import OnCommitLoggerAdapter
+
+logger = OnCommitLoggerAdapter(logging.getLogger(__name__))
+
+with transaction.atomic():
+    order.ship()
+    logger.info("Order shipped", extra={"event.name": "order.shipped", "order.id": order.pk})
+```
+
+The record is made when it is logged, with the time and the code location of the call, and handled on commit in the context of the call, so the OpenTelemetry handler links it to the span that was current when it was logged. Outside a transaction it is logged right away. An error raised while the record is handled on commit, by a logging filter for instance, is logged by Django instead of raised, so the other `on_commit` callbacks still run. As `transaction.on_commit`, it must be called from synchronous code, and it raises `TransactionManagementError` when autocommit was turned off with `transaction.set_autocommit(False)` and there is no atomic block.
+
+It wraps a logger or another adapter, such as a `logging.LoggerAdapter` that adds an `extra` to every record. Only the `process` method of the adapters it wraps is applied, so a `log` they override is bypassed.
 
 ## Django Channels
 
