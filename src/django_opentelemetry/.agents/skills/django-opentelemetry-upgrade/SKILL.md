@@ -10,7 +10,7 @@ target version, oldest first. Each section says how to find the affected code
 in the project and how to rewrite it. For how to use the library afterwards,
 follow the `django-opentelemetry` skill.
 
-## Unreleased
+## 0.4.0
 
 ### `metric_label`, `OTEL_MODEL_META` and `OTEL_EXTRA_MODELS` were removed
 

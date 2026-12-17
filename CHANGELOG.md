@@ -9,6 +9,8 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
 ### Added
 
 - WebSocket metrics in the Channels middleware: `websocket.server.connections`, with the handshakes the application accepted or rejected in `websocket.handshake.outcome`, `websocket.server.active_connections`, with the accepted connections that are open, and `websocket.server.connection.duration`, with how long they lasted.
@@ -78,7 +80,8 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 - **Breaking:** the attributes of the task metrics are now `messaging.system.name` (`django_tasks`), `messaging.destination.name` (the queue), `messaging.operation.name`, `django.tasks.backend` and `django.tasks.task.name`, in place of `backend` and `queue_name`.
 - The `channels` extra now declares `asgiref`, which the Channels middleware imports directly.
 
-[Unreleased]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.0.3...v0.1.0
