@@ -252,6 +252,15 @@ consumer spans, `messaging.client.consumed.messages` and
 `messaging.process.duration` for channel layer messages (`channel` scopes, as
 consumed by `runworker`).
 
+WebSocket connections are measured with `websocket.server.connections`
+(handshakes, with `websocket.handshake.outcome` `accepted` or `rejected`: a
+`websocket.close` or `websocket.http.response.start` before the accept, an
+exception, with `error.type`, or returning without answering), `websocket.server.active_connections` (accepted
+connections that are open) and `websocket.server.connection.duration` (seconds
+from the accept until the application returns). All have `url.scheme`; to tell
+consumers apart, use the spans, as the route is not resolved yet when the
+middleware runs.
+
 ```python
 from channels.routing import ChannelNameRouter, ProtocolTypeRouter
 from django.core.asgi import get_asgi_application

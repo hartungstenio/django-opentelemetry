@@ -368,6 +368,16 @@ It extends the middleware of `opentelemetry-instrumentation-asgi` and takes the 
 
 Both metrics have the attributes `messaging.system.name`, `messaging.operation.name` and `messaging.destination.name`.
 
+WebSocket connections are also measured, as the semantic conventions define no WebSocket metrics:
+
+| Metric | Type | Description |
+|---|---|---|
+| `websocket.server.connections` | Counter | Handshakes the application answered, with `websocket.handshake.outcome`: `accepted` when it sent `websocket.accept`, `rejected` when it sent `websocket.close` or, with the WebSocket Denial Response extension, `websocket.http.response.start` first, raised before accepting (with `error.type`), or returned without answering, which the server refuses with HTTP 403. |
+| `websocket.server.active_connections` | UpDownCounter | Accepted connections that are open. |
+| `websocket.server.connection.duration` | Histogram (s) | How long accepted connections lasted, from the accept until the application returned, with `error.type` when it raised. |
+
+The three metrics have the attribute `url.scheme` (`ws` or `wss`). A connection the client drops before the application answers is not counted, and neither are the URLs given in `excluded_urls`.
+
 ## License
 
 `django-opentelemetry` is distributed under the terms of the [MIT](https://spdx.org/licenses/MIT.html) license.
