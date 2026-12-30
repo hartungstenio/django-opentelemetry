@@ -51,6 +51,11 @@ if django_native_signals or django_tasks_signals:
         unit="s",
         description="Time tasks waited in the queue before they started running.",
     )
+    schedule_delay: metrics.Histogram = meter.create_histogram(
+        "django.tasks.schedule.delay",
+        unit="s",
+        description="Time scheduled tasks started running after their run_after.",
+    )
     tasks_pending: metrics.UpDownCounter = meter.create_up_down_counter(
         "django.tasks.pending",
         unit="{task}",
@@ -64,6 +69,7 @@ if django_native_signals or django_tasks_signals:
 
     class _Task(Protocol):
         queue_name: str
+        run_after: datetime | None
 
         @property
         def module_path(self) -> str: ...
@@ -91,6 +97,9 @@ if django_native_signals or django_tasks_signals:
             "django.tasks.task.name": task_result.task.module_path,
         }
 
+    def _is_aware(value: datetime) -> bool:
+        return value.utcoffset() is not None
+
     def on_task_enqueued(*, task_result: _TaskResult, **_kwargs: Mapping[str, Any]) -> None:
         """Count the enqueued task, which is now pending."""
         task_attributes = _task_attributes(task_result, "enqueue")
@@ -98,7 +107,10 @@ if django_native_signals or django_tasks_signals:
         tasks_pending.add(1, task_attributes)
 
     def on_task_started(*, task_result: _TaskResult, **_kwargs: Mapping[str, Any]) -> None:
-        """Move the task from pending to running, and record how long it waited in the queue."""
+        """Move the task from pending to running, and record how long it waited in the queue.
+
+        A task scheduled with ``run_after`` also records how long after that moment it started.
+        """
         tasks_pending.add(-1, _task_attributes(task_result, "enqueue"))
 
         task_attributes = _task_attributes(task_result, "process")
@@ -108,6 +120,12 @@ if django_native_signals or django_tasks_signals:
                 (task_result.started_at - task_result.enqueued_at).total_seconds(),
                 task_attributes,
             )
+        run_after = task_result.task.run_after
+        # An aware and a naive time cannot be compared, and a metric must not fail the task.
+        if run_after and task_result.started_at and _is_aware(run_after) == _is_aware(task_result.started_at):
+            # The scheduler and the worker read different clocks: a task never starts early.
+            delay = max((task_result.started_at - run_after).total_seconds(), 0.0)
+            schedule_delay.record(delay, task_attributes)
 
     def _emit_task_failed(task_result: _TaskResult, task_attributes: Mapping[str, str]) -> None:
         """Emit the ``django.tasks.task.failed`` event, with the exception that made the task fail."""

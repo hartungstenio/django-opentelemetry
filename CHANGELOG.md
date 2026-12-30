@@ -9,6 +9,10 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 ## [Unreleased]
 
+### Added
+
+- Task metric `django.tasks.schedule.delay`, with how long after its `run_after` a scheduled task started running: `django.tasks.queue.duration` counts from the moment the task was enqueued, so it includes the wait until that time. It is recorded only when the backend keeps `run_after` on the task it starts, as the database backend does and the RQ one does not.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

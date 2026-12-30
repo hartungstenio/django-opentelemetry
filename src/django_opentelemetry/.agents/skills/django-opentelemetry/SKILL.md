@@ -92,8 +92,12 @@ With the app installed, these are collected from Django signals:
 - Tasks (Django's task framework or the `django-tasks` backport):
   `messaging.client.sent.messages`, `messaging.client.consumed.messages`,
   `messaging.process.duration`, `django.tasks.queue.duration`,
-  `django.tasks.pending`, `django.tasks.running`, and the
-  `django.tasks.task.failed` event. Off with `OTEL_TASK_METRICS = False`.
+  `django.tasks.schedule.delay`, `django.tasks.pending`, `django.tasks.running`,
+  and the `django.tasks.task.failed` event. `django.tasks.queue.duration` counts
+  from the moment a task was enqueued; for tasks enqueued with `run_after`,
+  `django.tasks.schedule.delay` tells how late they started, when the backend
+  keeps `run_after` on the task it starts (`django-tasks-db` does,
+  `django-tasks-rq` does not). Off with `OTEL_TASK_METRICS = False`.
 - Authentication: `django.auth.logins`, `django.auth.logouts`, and the
   `django.auth.login` and `django.auth.logout` events. Only what goes through
   `authenticate()`, `login()` and `logout()` is seen, so most API token
