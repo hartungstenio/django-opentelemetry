@@ -37,7 +37,8 @@ With `django_opentelemetry` in `INSTALLED_APPS`, the tasks of Django's task fram
 | `messaging.client.sent.messages` | Counter | Enqueued tasks. |
 | `messaging.client.consumed.messages` | Counter | Tasks that finished running, with `error.type` when they failed. |
 | `messaging.process.duration` | Histogram (s) | How long tasks ran, with `error.type` when they failed. |
-| `django.tasks.queue.duration` | Histogram (s) | How long tasks waited in the queue before they started running. |
+| `django.tasks.queue.duration` | Histogram (s) | How long tasks waited in the queue before they started running, from the moment they were enqueued: for a scheduled task, that includes the wait until its `run_after`. |
+| `django.tasks.schedule.delay` | Histogram (s) | How long after their `run_after` the scheduled tasks started running, never negative. Recorded only for tasks enqueued with `run_after`, and only when the backend keeps it on the task it starts: the database backend of `django-tasks-db` does, the one of `django-tasks-rq` does not. |
 | `django.tasks.pending` | UpDownCounter | Tasks waiting to run. |
 | `django.tasks.running` | UpDownCounter | Tasks currently running. |
 

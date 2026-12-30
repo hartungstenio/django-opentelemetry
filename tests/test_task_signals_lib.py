@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import dataclasses
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
-from django_tasks import task
+from django.utils import timezone
+from django_tasks import signals, task
 from opentelemetry.logs import SeverityNumber
 
 from .utils import get_data_point
@@ -28,6 +31,26 @@ def enqueued_task() -> None:
 @task
 def failing_task() -> None:
     raise RuntimeError
+
+
+@task
+def late_task() -> None:
+    pass
+
+
+@task
+def early_task() -> None:
+    pass
+
+
+@task
+def unscheduled_task() -> None:
+    pass
+
+
+@task
+def naive_start_task() -> None:
+    pass
 
 
 def attributes(task_name: str, backend: str, queue_name: str = "default") -> dict[str, str]:
@@ -111,3 +134,55 @@ def test_successful_task_emits_no_event(log_exporter: InMemoryLogRecordExporter)
     noop_task.using(backend="immediate").enqueue()
 
     assert log_exporter.get_finished_logs() == ()
+
+
+def test_scheduled_task_started_late_records_the_delay(metric_reader: InMemoryMetricReader) -> None:
+    processed = attributes("late_task", "default") | PROCESS
+    run_after = timezone.now()
+    result = late_task.using(run_after=run_after).enqueue()
+    late = timedelta(seconds=90)
+    started = dataclasses.replace(result, started_at=run_after + late)
+
+    signals.task_started.send(sender=type(late_task.get_backend()), task_result=started)
+
+    data_point = get_data_point(metric_reader, "django.tasks.schedule.delay", processed)
+    assert data_point.count == 1
+    assert data_point.sum == late.total_seconds()
+
+
+def test_scheduled_task_started_before_its_time_records_no_negative_delay(
+    metric_reader: InMemoryMetricReader,
+) -> None:
+    processed = attributes("early_task", "default") | PROCESS
+    run_after = timezone.now()
+    result = early_task.using(run_after=run_after).enqueue()
+    started = dataclasses.replace(result, started_at=run_after - timedelta(seconds=30))
+
+    signals.task_started.send(sender=type(early_task.get_backend()), task_result=started)
+
+    data_point = get_data_point(metric_reader, "django.tasks.schedule.delay", processed)
+    assert data_point.count == 1
+    assert data_point.sum == 0
+
+
+def test_task_without_run_after_records_no_delay(metric_reader: InMemoryMetricReader) -> None:
+    processed = attributes("unscheduled_task", "immediate") | PROCESS
+
+    unscheduled_task.using(backend="immediate").enqueue()
+
+    assert get_data_point(metric_reader, "django.tasks.queue.duration", processed).count == 1
+    with pytest.raises(AssertionError, match="No data point"):
+        get_data_point(metric_reader, "django.tasks.schedule.delay", processed)
+
+
+def test_scheduled_task_with_a_naive_start_time_records_no_delay(metric_reader: InMemoryMetricReader) -> None:
+    processed = attributes("naive_start_task", "default") | PROCESS
+    run_after = timezone.now()
+    result = naive_start_task.using(run_after=run_after).enqueue()
+    naive = timezone.make_naive(run_after)
+    started = dataclasses.replace(result, enqueued_at=naive, started_at=naive)
+
+    signals.task_started.send(sender=type(naive_start_task.get_backend()), task_result=started)
+
+    with pytest.raises(AssertionError, match="No data point"):
+        get_data_point(metric_reader, "django.tasks.schedule.delay", processed)
