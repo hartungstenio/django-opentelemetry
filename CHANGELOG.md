@@ -9,6 +9,8 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
 ### Added
 
 - Task metric `django.tasks.schedule.delay`, with how long after its `run_after` a scheduled task started running: `django.tasks.queue.duration` counts from the moment the task was enqueued, so it includes the wait until that time. It is recorded only when the backend keeps `run_after` on the task it starts, as the database backend does and the RQ one does not.
@@ -84,7 +86,8 @@ Releases up to 0.0.3 are described in the [GitHub releases](https://github.com/h
 - **Breaking:** the attributes of the task metrics are now `messaging.system.name` (`django_tasks`), `messaging.destination.name` (the queue), `messaging.operation.name`, `django.tasks.backend` and `django.tasks.task.name`, in place of `backend` and `queue_name`.
 - The `channels` extra now declares `asgiref`, which the Channels middleware imports directly.
 
-[Unreleased]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/hartungstenio/django-opentelemetry/compare/v0.1.0...v0.2.0
